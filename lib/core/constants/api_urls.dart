@@ -1,0 +1,12 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+class ApiUrls {
+  // 10.0.2.2 is the host computer, seen from the Android emulator
+  static String get baseURL => dotenv.env['API_URL'] ?? 'http://10.0.2.2:3001';
+
+  // Relative to baseURL, which ApiClient sets on Dio
+  static const login = '/api/v1/auth/user/login';
+  static const logout = '/api/v1/auth/user/logout';
+  static const resetPassword = '/api/v1/auth/user/reset-password';
+  static const refreshToken = '/api/v1/auth/token/refresh';
+}
