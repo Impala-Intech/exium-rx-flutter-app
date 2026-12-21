@@ -1,0 +1,189 @@
+import 'package:exium_rx_app/core/config/theme/app_colors.dart';
+import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
+import 'package:exium_rx_app/core/config/theme/theme_cubit.dart';
+import 'package:exium_rx_app/core/router/router.dart';
+import 'package:exium_rx_app/core/widgets/brand_panel.dart';
+import 'package:exium_rx_app/core/widgets/exium_logo.dart';
+import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
+import 'package:exium_rx_app/features/auth/domain/entity/user_entity.dart';
+import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The user's details and account settings.
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.select(
+      (AuthBloc bloc) => switch (bloc.state) {
+        Authenticated(:final user) => user,
+        _ => null,
+      },
+    );
+
+    return GradientScaffold(
+      appBar: AppBar(
+        toolbarHeight: 72,
+        titleSpacing: AppSpacing.lg,
+        title: const ExiumLogo(width: 150),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Null for a moment while logging out
+                  if (user != null) _UserPanel(user: user),
+                  const SizedBox(height: AppSpacing.lg),
+                  const _AccountCard(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UserPanel extends StatelessWidget {
+  const _UserPanel({required this.user});
+
+  final UserEntity user;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final areaName = user.areaName;
+
+    return BrandPanel(
+      flameHeight: 250,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      child: Container(
+        width: double.infinity,
+        // Clear of the flame on the right
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          120,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Hello,', style: text.bodyLarge?.copyWith(color: _dimmed)),
+            Text(
+              user.fullName ?? user.userId,
+              style: text.headlineSmall?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              user.designation ?? user.role,
+              style: text.bodyLarge?.copyWith(color: AppColors.primary),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (user.fullName != null)
+              _Detail(icon: Icons.badge_outlined, label: user.userId),
+            if (areaName != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _Detail(icon: Icons.place_outlined, label: areaName),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const _dimmed = Color(0xFFD5D3F0);
+}
+
+class _Detail extends StatelessWidget {
+  const _Detail({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: _UserPanel._dimmed),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountCard extends StatelessWidget {
+  const _AccountCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          SwitchListTile(
+            contentPadding: _tilePadding,
+            secondary: const Icon(Icons.dark_mode_outlined),
+            title: const Text('Dark mode'),
+            value: theme.brightness == Brightness.dark,
+            onChanged: (_) => context.read<ThemeCubit>().toggle(),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: _tilePadding,
+            leading: const Icon(Icons.lock_outline_rounded),
+            title: const Text('Change password'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => context.push(AppRoutes.resetPassword),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: _tilePadding,
+            iconColor: colors.error,
+            textColor: colors.error,
+            leading: const Icon(Icons.logout_rounded),
+            title: const Text('Log out'),
+            onTap: () =>
+                context.read<AuthBloc>().add(const AuthLogoutRequested()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _tilePadding = EdgeInsets.symmetric(
+    horizontal: AppSpacing.md,
+    vertical: AppSpacing.xs,
+  );
+}

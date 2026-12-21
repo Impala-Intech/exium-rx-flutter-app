@@ -1,3 +1,4 @@
+import "package:flutter/services.dart";
 import "package:material_ui/material_ui.dart";
 import "package:exium_rx_app/core/config/theme/app_colors.dart";
 import "package:exium_rx_app/core/config/theme/app_spacing.dart";
@@ -10,51 +11,40 @@ class MaterialTheme {
   static ColorScheme lightScheme() {
     return const ColorScheme(
       brightness: Brightness.light,
-      primary: Color(0xfffdc700),
-      surfaceTint: Color(0xff745b0c),
-      onPrimary: Color(0xff733e0a),
-      primaryContainer: Color(0xffffdf90),
-      onPrimaryContainer: Color(0xff584400),
-      secondary: Color(0xFF4B2FA5),
-      onSecondary: Color(0xFFF6F6F7),
-      secondaryContainer: Color(0xfff2e1bb),
-      onSecondaryContainer: Color(0xff51462a),
-      tertiary: Color(0xff476649),
-      onTertiary: Color(0xffffffff),
-      tertiaryContainer: Color(0xffc9ecc8),
-      onTertiaryContainer: Color(0xff304d33),
-      error: Color(0xffba1a1a),
-      onError: Color(0xffffffff),
-      errorContainer: Color(0xffffdad6),
-      onErrorContainer: Color(0xff93000a),
-      surface: Color(0xfffff8f1),
-      onSurface: Color(0xFF252525),
-      onSurfaceVariant: Color(0xff4c4639),
-      outline: Color(0xff7e7667),
-      outlineVariant: Color(0xffcfc5b4),
-      shadow: Color(0xff000000),
-      scrim: Color(0xff000000),
-      inverseSurface: Color(0xff343027),
-      inversePrimary: Color(0xffe4c36c),
-      primaryFixed: Color(0xffffdf90),
-      onPrimaryFixed: Color(0xff241a00),
-      primaryFixedDim: Color(0xffe4c36c),
-      onPrimaryFixedVariant: Color(0xff584400),
-      secondaryFixed: Color(0xfff2e1bb),
-      onSecondaryFixed: Color(0xff231b04),
-      secondaryFixedDim: Color(0xffd5c5a0),
-      onSecondaryFixedVariant: Color(0xff51462a),
-      tertiaryFixed: Color(0xffc9ecc8),
-      onTertiaryFixed: Color(0xff04210b),
-      tertiaryFixedDim: Color(0xffaecfad),
-      onTertiaryFixedVariant: Color(0xff304d33),
-      surfaceDim: Color(0xffe1d9cc),
-      surfaceBright: Color(0xfffff8f1),
-      surfaceContainerLowest: Color(0xffffffff),
-      surfaceContainerLow: Color(0xfffbf2e5),
-      surfaceContainer: Color(0xfff6eddf),
-      surfaceContainerHigh: Color(0xfff0e7d9),
-      surfaceContainerHighest: Color(0xffeae1d4),
+      primary: AppColors.primary,
+      onPrimary: AppColors.primaryForeground,
+      primaryContainer: Color(0xFFFFF4CC), // primary at 20%
+      onPrimaryContainer: AppColors.primaryForeground,
+      secondary: AppColors.secondary,
+      onSecondary: AppColors.secondaryForeground,
+      secondaryContainer: Color(0xFFEBEAF6), // secondary at 10%
+      onSecondaryContainer: AppColors.secondary,
+      tertiary: AppColors.logoOrange,
+      onTertiary: AppColors.foreground,
+      tertiaryContainer: Color(0xFFFDE8DE), // logo orange at 15%
+      onTertiaryContainer: AppColors.primaryForeground,
+      error: AppColors.destructive,
+      onError: Color(0xFFFFFFFF),
+      errorContainer: Color(0xFFFDE6E7), // destructive at 10%
+      onErrorContainer: Color(0xFF9F0712),
+      surface: AppColors.background,
+      onSurface: AppColors.foreground,
+      onSurfaceVariant: AppColors.mutedForeground,
+      outline: AppColors.ring,
+      outlineVariant: AppColors.border,
+      shadow: Color(0xFF000000),
+      scrim: Color(0xFF000000),
+      inverseSurface: AppColors.darkCard,
+      onInverseSurface: AppColors.darkForeground,
+      inversePrimary: AppColors.darkPrimary,
+      surfaceTint: AppColors.primary,
+      surfaceDim: AppColors.border,
+      surfaceBright: AppColors.background,
+      surfaceContainerLowest: AppColors.background,
+      surfaceContainerLow: AppColors.sidebar,
+      surfaceContainer: AppColors.muted,
+      surfaceContainerHigh: Color(0xFFEAEDEE), // between muted and border
+      surfaceContainerHighest: AppColors.border,
     );
   }
 
@@ -65,57 +55,53 @@ class MaterialTheme {
   static ColorScheme darkScheme() {
     return const ColorScheme(
       brightness: Brightness.dark,
-      primary: Color(0xffe4c36c),
-      surfaceTint: Color(0xffe4c36c),
-      onPrimary: Color(0xff3d2e00),
-      primaryContainer: Color(0xff584400),
-      onPrimaryContainer: Color(0xffffdf90),
-      secondary: Color(0xFF6540D4),
-      onSecondary: Color(0xFF46464A),
-      secondaryContainer: Color(0xff51462a),
-      onSecondaryContainer: Color(0xfff2e1bb),
-      tertiary: Color(0xffaecfad),
-      onTertiary: Color(0xff1a361e),
-      tertiaryContainer: Color(0xff304d33),
-      onTertiaryContainer: Color(0xffc9ecc8),
-      error: Color(0xffffb4ab),
-      onError: Color(0xff690005),
-      errorContainer: Color(0xff93000a),
-      onErrorContainer: Color(0xffffdad6),
-      surface: Color(0xff16130b),
-      onSurface: Color(0xffeae1d4),
-      onSurfaceVariant: Color(0xffcfc5b4),
-      outline: Color(0xff989080),
-      outlineVariant: Color(0xff4c4639),
-      shadow: Color(0xff000000),
-      scrim: Color(0xff000000),
-      inverseSurface: Color(0xffeae1d4),
-      inversePrimary: Color(0xff745b0c),
-      primaryFixed: Color(0xffffdf90),
-      onPrimaryFixed: Color(0xff241a00),
-      primaryFixedDim: Color(0xffe4c36c),
-      onPrimaryFixedVariant: Color(0xff584400),
-      secondaryFixed: Color(0xfff2e1bb),
-      onSecondaryFixed: Color(0xff231b04),
-      secondaryFixedDim: Color(0xffd5c5a0),
-      onSecondaryFixedVariant: Color(0xff51462a),
-      tertiaryFixed: Color(0xffc9ecc8),
-      onTertiaryFixed: Color(0xff04210b),
-      tertiaryFixedDim: Color(0xffaecfad),
-      onTertiaryFixedVariant: Color(0xff304d33),
-      surfaceDim: Color(0xff16130b),
-      surfaceBright: Color(0xff3d392f),
-      surfaceContainerLowest: Color(0xff110e07),
-      surfaceContainerLow: Color(0xff1f1b13),
-      surfaceContainer: Color(0xff231f17),
-      surfaceContainerHigh: Color(0xff2e2a21),
-      surfaceContainerHighest: Color(0xff39342b),
+      primary: AppColors.darkPrimary,
+      onPrimary: AppColors.darkPrimaryForeground,
+      primaryContainer: Color(0xFF372C0A), // primary at 20%
+      onPrimaryContainer: AppColors.primary,
+      secondary: AppColors.darkSecondary,
+      // The web's dark secondary-foreground is unreadable on its secondary
+      onSecondary: AppColors.secondaryForeground,
+      secondaryContainer: Color(0xFF1E1D4D), // secondary at 30%
+      onSecondaryContainer: AppColors.darkForeground,
+      tertiary: AppColors.logoOrange,
+      onTertiary: AppColors.foreground,
+      tertiaryContainer: Color(0xFF371D11), // logo orange at 20%
+      onTertiaryContainer: AppColors.darkForeground,
+      error: AppColors.darkDestructive,
+      onError: AppColors.darkBackground,
+      errorContainer: Color(0xFF3A1D1E), // destructive at 20%
+      onErrorContainer: AppColors.darkDestructive,
+      surface: AppColors.darkBackground,
+      onSurface: AppColors.darkForeground,
+      onSurfaceVariant: AppColors.darkMutedForeground,
+      outline: AppColors.darkRing,
+      outlineVariant: AppColors.darkBorder,
+      shadow: Color(0xFF000000),
+      scrim: Color(0xFF000000),
+      inverseSurface: AppColors.darkForeground,
+      onInverseSurface: AppColors.foreground,
+      inversePrimary: AppColors.primary,
+      surfaceTint: AppColors.darkPrimary,
+      surfaceDim: AppColors.darkBackground,
+      surfaceBright: AppColors.darkMuted,
+      surfaceContainerLowest: AppColors.darkBackground,
+      surfaceContainerLow: AppColors.darkCard,
+      surfaceContainer: AppColors.darkCard,
+      surfaceContainerHigh: AppColors.darkMuted,
+      surfaceContainerHighest: AppColors.darkMuted,
     );
   }
 
   ThemeData dark() {
     return theme(darkScheme());
   }
+
+  // The web's text-secondary: page titles, links and outlined buttons
+  static Color _secondaryText(ColorScheme colorScheme) =>
+      colorScheme.brightness == Brightness.dark
+      ? AppColors.darkSecondaryText
+      : colorScheme.secondary;
 
   ThemeData theme(ColorScheme colorScheme) => ThemeData(
     useMaterial3: true,
@@ -134,8 +120,14 @@ class MaterialTheme {
     appBarTheme: AppBarTheme(
       centerTitle: false,
       elevation: 0,
-      backgroundColor: colorScheme.surface,
-      foregroundColor: colorScheme.onSurface,
+      scrolledUnderElevation: 0,
+      // Transparent, so the page gradient shows behind it
+      backgroundColor: Colors.transparent,
+      // Can't be worked out from a transparent background
+      systemOverlayStyle: colorScheme.brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      foregroundColor: _secondaryText(colorScheme),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style:
@@ -159,25 +151,25 @@ class MaterialTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: colorScheme.secondary,
+        foregroundColor: _secondaryText(colorScheme),
         minimumSize: const Size(double.infinity, 52),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        side: BorderSide(color: colorScheme.secondary),
+        side: BorderSide(color: colorScheme.primary),
         textStyle: textTheme.bodyLarge,
       ),
     ),
 
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: colorScheme.secondary,
+        foregroundColor: _secondaryText(colorScheme),
         textStyle: textTheme.bodyLarge,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: colorScheme.surfaceContainerLow,
+      fillColor: colorScheme.surfaceContainer,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + AppSpacing.xs,
@@ -188,7 +180,7 @@ class MaterialTheme {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        borderSide: BorderSide(color: AppColors.grey400.withValues(alpha: 0.3)),
+        borderSide: BorderSide(color: colorScheme.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -202,21 +194,26 @@ class MaterialTheme {
         borderRadius: BorderRadius.circular(AppRadius.md),
         borderSide: BorderSide(color: colorScheme.error, width: 1.5),
       ),
-      labelStyle: TextStyle(color: colorScheme.outline),
-      hintStyle: TextStyle(color: colorScheme.outline.withValues(alpha: 0.7)),
+      labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
+      hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: AppColors.grey100,
+      color: colorScheme.brightness == Brightness.dark
+          ? AppColors.darkCard
+          : AppColors.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
     ),
-    dividerTheme: const DividerThemeData(
-      color: AppColors.grey200,
+    dividerTheme: DividerThemeData(
+      color: colorScheme.outlineVariant,
       thickness: 1,
       space: AppSpacing.lg,
     ),
-    tabBarTheme: TabBarThemeData(labelColor: colorScheme.secondary),
+    tabBarTheme: TabBarThemeData(
+      labelColor: _secondaryText(colorScheme),
+    ),
   );
 }

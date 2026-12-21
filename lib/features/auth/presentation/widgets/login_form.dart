@@ -1,7 +1,7 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/widgets/password_field.dart';
-import 'package:exium_rx_app/features/auth/presentation/widgets/submit_button.dart';
+import 'package:exium_rx_app/core/widgets/submit_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,7 +53,10 @@ class _LoginFormState extends State<LoginForm> {
               autofillHints: const [AutofillHints.username],
               autocorrect: false,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(labelText: 'Username'),
+              decoration: const InputDecoration(
+                labelText: 'Username',
+                prefixIcon: Icon(Icons.person_outline_rounded),
+              ),
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Username is required'
                   : null,

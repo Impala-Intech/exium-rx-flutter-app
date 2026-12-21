@@ -13,6 +13,17 @@ import 'package:exium_rx_app/features/auth/domain/usecases/reset_password.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/restore_session.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
+import 'package:exium_rx_app/features/doctor/data/datasources/doctor_remote_data_source.dart';
+import 'package:exium_rx_app/features/doctor/data/repositories/doctor_repository_impl.dart';
+import 'package:exium_rx_app/features/doctor/domain/repositories/doctor_repository.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/get_day_rx.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/get_rx_history.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/set_rx_quantity.dart';
+import 'package:exium_rx_app/features/doctor/presentation/bloc/create_doctor_bloc.dart';
+import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
+import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,11 +69,30 @@ Future<void> init() async {
   );
   sl.registerFactory(() => ResetPasswordBloc(sl()));
 
+  // Doctor
+  sl.registerLazySingleton<DoctorRemoteDataSource>(
+    () => DoctorRemoteDataSourceImpl(sl()),
+  );
+  sl.registerLazySingleton<DoctorRepository>(() => DoctorRepositoryImpl(sl()));
+  sl.registerLazySingleton(() => GetDoctors(sl()));
+  sl.registerLazySingleton(() => GetDayRx(sl()));
+  sl.registerLazySingleton(() => GetRxHistory(sl()));
+  sl.registerLazySingleton(() => CreateDoctor(sl()));
+  sl.registerLazySingleton(() => SetRxQuantity(sl()));
+  sl.registerFactory(
+    () => DoctorListBloc(getDoctors: sl(), getDayRx: sl(), setRxQuantity: sl()),
+  );
+  sl.registerFactory(() => CreateDoctorBloc(sl()));
+  sl.registerFactory(() => RxHistoryBloc(sl()));
+
   // Router
   sl.registerLazySingleton(
     () => AppRouter(
       authBloc: sl(),
       createResetPasswordBloc: () => sl<ResetPasswordBloc>(),
+      createDoctorListBloc: () => sl<DoctorListBloc>(),
+      createDoctorBloc: () => sl<CreateDoctorBloc>(),
+      createRxHistoryBloc: () => sl<RxHistoryBloc>(),
     ),
   );
 }

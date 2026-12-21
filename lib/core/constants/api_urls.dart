@@ -9,4 +9,6 @@ class ApiUrls {
   static const logout = '/api/v1/auth/user/logout';
   static const resetPassword = '/api/v1/auth/user/reset-password';
   static const refreshToken = '/api/v1/auth/token/refresh';
+  static const doctor = '/api/v1/doctor';
+  static const doctorRx = '/api/v1/doctor-rx';
 }

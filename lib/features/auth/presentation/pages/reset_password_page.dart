@@ -1,7 +1,9 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
+import 'package:exium_rx_app/core/widgets/exium_logo.dart';
+import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/widgets/password_field.dart';
-import 'package:exium_rx_app/features/auth/presentation/widgets/submit_button.dart';
+import 'package:exium_rx_app/core/widgets/submit_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,7 +66,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GradientScaffold(
       appBar: AppBar(title: const Text('Change password')),
       body: BlocConsumer<ResetPasswordBloc, ResetPasswordState>(
         listener: _onStateChanged,
@@ -75,6 +77,17 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: ExiumLogo(width: 180),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Use at least 8 characters, and a password you are not '
+                  'using now.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: AppSpacing.lg),
                 PasswordField(
                   controller: _current,
                   label: 'Current password',

@@ -29,6 +29,12 @@ android {
         versionName = flutter.versionName
     }
 
+    androidResources {
+        // Android's default pattern skips dotfiles, which drops the .env asset from the APK.
+        // This is the default without the ".*" entry.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
