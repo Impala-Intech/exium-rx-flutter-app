@@ -12,7 +12,7 @@ import 'package:exium_rx_app/features/auth/domain/usecases/logout.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/reset_password.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/restore_session.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:exium_rx_app/features/auth/presentation/cubit/reset_password_cubit.dart';
+import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,13 +56,13 @@ Future<void> init() async {
       onSessionExpired: sl<AuthRepository>().onSessionExpired,
     ),
   );
-  sl.registerFactory(() => ResetPasswordCubit(sl()));
+  sl.registerFactory(() => ResetPasswordBloc(sl()));
 
   // Router
   sl.registerLazySingleton(
     () => AppRouter(
       authBloc: sl(),
-      createResetPasswordCubit: () => sl<ResetPasswordCubit>(),
+      createResetPasswordBloc: () => sl<ResetPasswordBloc>(),
     ),
   );
 }

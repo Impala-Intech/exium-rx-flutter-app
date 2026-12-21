@@ -1,11 +1,11 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
-import 'package:exium_rx_app/features/auth/presentation/cubit/reset_password_cubit.dart';
+import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/widgets/password_field.dart';
 import 'package:exium_rx_app/features/auth/presentation/widgets/submit_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Needs a [ResetPasswordCubit] above it.
+/// Needs a [ResetPasswordBloc] above it.
 class ResetPasswordPage extends StatefulWidget {
   const ResetPasswordPage({super.key});
 
@@ -30,9 +30,11 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    context.read<ResetPasswordCubit>().submit(
-      currentPassword: _current.text,
-      newPassword: _new.text,
+    context.read<ResetPasswordBloc>().add(
+      ResetPasswordSubmitted(
+        currentPassword: _current.text,
+        newPassword: _new.text,
+      ),
     );
   }
 
@@ -64,7 +66,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Change password')),
-      body: BlocConsumer<ResetPasswordCubit, ResetPasswordState>(
+      body: BlocConsumer<ResetPasswordBloc, ResetPasswordState>(
         listener: _onStateChanged,
         builder: (context, state) => SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),

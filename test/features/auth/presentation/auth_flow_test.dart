@@ -10,7 +10,7 @@ import 'package:exium_rx_app/features/auth/domain/usecases/logout.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/reset_password.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/restore_session.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:exium_rx_app/features/auth/presentation/cubit/reset_password_cubit.dart';
+import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,8 +38,8 @@ void main() {
     );
     final router = AppRouter(
       authBloc: bloc,
-      createResetPasswordCubit: () =>
-          ResetPasswordCubit(ResetPassword(repository)),
+      createResetPasswordBloc: () =>
+          ResetPasswordBloc(ResetPassword(repository)),
     );
     addTearDown(() {
       router.dispose();

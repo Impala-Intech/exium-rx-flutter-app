@@ -2,28 +2,29 @@ import 'package:equatable/equatable.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/reset_password.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+part 'reset_password_event.dart';
 part 'reset_password_state.dart';
 
-class ResetPasswordCubit extends Cubit<ResetPasswordState> {
-  ResetPasswordCubit(this._resetPassword) : super(const ResetPasswordInitial());
+class ResetPasswordBloc extends Bloc<ResetPasswordEvent, ResetPasswordState> {
+  ResetPasswordBloc(this._resetPassword) : super(const ResetPasswordInitial()) {
+    on<ResetPasswordSubmitted>(_onSubmitted);
+  }
 
   final ResetPassword _resetPassword;
 
-  Future<void> submit({
-    required String currentPassword,
-    required String newPassword,
-  }) async {
+  Future<void> _onSubmitted(
+    ResetPasswordSubmitted event,
+    Emitter<ResetPasswordState> emit,
+  ) async {
     if (state is ResetPasswordInProgress) return;
     emit(const ResetPasswordInProgress());
 
     final result = await _resetPassword(
       ResetPasswordParams(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
+        currentPassword: event.currentPassword,
+        newPassword: event.newPassword,
       ),
     );
-    // The page may have been closed in the meantime
-    if (isClosed) return;
     emit(
       result.fold(
         (failure) => ResetPasswordFailed(failure.message),

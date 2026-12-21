@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:exium_rx_app/features/auth/presentation/cubit/reset_password_cubit.dart';
+import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/pages/login_page.dart';
 import 'package:exium_rx_app/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:exium_rx_app/features/auth/presentation/pages/splash_page.dart';
@@ -20,7 +20,7 @@ abstract class AppRoutes {
 class AppRouter {
   AppRouter({
     required AuthBloc authBloc,
-    required ResetPasswordCubit Function() createResetPasswordCubit,
+    required ResetPasswordBloc Function() createResetPasswordBloc,
   }) : _refresh = _StreamListenable(authBloc.stream) {
     config = GoRouter(
       initialLocation: AppRoutes.splash,
@@ -43,7 +43,7 @@ class AppRouter {
         GoRoute(
           path: AppRoutes.resetPassword,
           builder: (context, state) => BlocProvider(
-            create: (_) => createResetPasswordCubit(),
+            create: (_) => createResetPasswordBloc(),
             child: const ResetPasswordPage(),
           ),
         ),
