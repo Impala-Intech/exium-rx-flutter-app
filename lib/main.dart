@@ -22,7 +22,7 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Use with Google Fonts package to use downloadable fonts
-    TextTheme textTheme = createTextTheme(context, "Outfit", "Space Grotesk");
+    TextTheme textTheme = createTextTheme(context, "Outfit", "Geist");
     MaterialTheme theme = MaterialTheme(textTheme);
     return MultiBlocProvider(
       // .value, because these live as long as the app
