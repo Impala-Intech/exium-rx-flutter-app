@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/core/widgets/exium_logo.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_day.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/create_doctor_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_details.dart';
@@ -10,6 +14,7 @@ import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_search_
 import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_sheet.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_table.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/list_status.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_summary.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,6 +49,41 @@ class DoctorListPage extends StatelessWidget {
     context.read<DoctorListBloc>().add(const DoctorListRequested());
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Doctor saved')));
+  }
+
+  void _addEntry(BuildContext context, DoctorEntity doctor, int added) {
+    final bloc = context.read<DoctorListBloc>();
+    void change(int by) {
+      if (bloc.isClosed) return;
+      final quantity = bloc.state.quantityOf(doctor.id);
+      if (quantity == null) return;
+      bloc.add(
+        DoctorListQuantityChanged(
+          doctorId: doctor.id,
+          quantity: math.max(0, quantity + by),
+        ),
+      );
+    }
+
+    change(added);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Adding $added for ${doctor.fullName}'),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => change(-added),
+          ),
+        ),
+      );
+  }
+
+  void _changeDay(BuildContext context, RxDay day) {
+    // Its undo is for the other day
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    context.read<DoctorListBloc>().add(DoctorListDayChanged(day));
   }
 
   @override
@@ -86,9 +126,26 @@ class DoctorListPage extends StatelessWidget {
                     ),
                     sliver: DecoratedSliver(
                       decoration: BoxDecoration(
-                        color: colors.surfaceContainer.withValues(alpha: 0.35),
+                        // The same as the cards on the other pages
+                        color: Theme.of(context).cardTheme.color,
                         borderRadius: BorderRadius.circular(AppRadius.xl),
-                        border: Border.all(color: colors.outlineVariant),
+                        border: Border.all(
+                          color: colors.outlineVariant.withValues(
+                            alpha: colors.outlineVariant.a * 0.6,
+                          ),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.shadow.withValues(alpha: 0.08),
+                            blurRadius: 32,
+                            offset: const Offset(0, 12),
+                          ),
+                          BoxShadow(
+                            color: colors.shadow.withValues(alpha: 0.04),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
                       ),
                       sliver: SliverPadding(
                         padding: const EdgeInsets.all(AppSpacing.md),
@@ -96,6 +153,11 @@ class DoctorListPage extends StatelessWidget {
                           slivers: [
                             SliverToBoxAdapter(
                               child: _Heading(
+                                summary: RxSummary(
+                                  day: state.day,
+                                  quantity: state.totalQuantity,
+                                  doctors: state.doctorsWithRx,
+                                ),
                                 onAddDoctor: canAddDoctor
                                     ? () => _addDoctor(context)
                                     : null,
@@ -115,9 +177,8 @@ class DoctorListPage extends StatelessWidget {
                                   SliverToBoxAdapter(
                                     child: DoctorTableHeader(
                                       day: state.day,
-                                      onDayChanged: (day) => context
-                                          .read<DoctorListBloc>()
-                                          .add(DoctorListDayChanged(day)),
+                                      onDayChanged: (day) =>
+                                          _changeDay(context, day),
                                     ),
                                   ),
                                   _rows(context, state),
@@ -183,17 +244,15 @@ class DoctorListPage extends StatelessWidget {
           key: ValueKey(doctor.id),
           number: index + 1,
           doctor: doctor,
+          day: state.day,
           quantity: state.quantityOf(doctor.id),
-          minQuantity: state.minQuantityOf(doctor.id),
           isSaving: state.drafts.containsKey(doctor.id),
           onOpen: () => showDoctorSheet<void>(
             context,
             title: doctor.fullName,
             child: DoctorDetails(doctor: doctor),
           ),
-          onQuantityChanged: (quantity) => bloc.add(
-            DoctorListQuantityChanged(doctorId: doctor.id, quantity: quantity),
-          ),
+          onEntryAdded: (added) => _addEntry(context, doctor, added),
         );
       },
     );
@@ -201,7 +260,9 @@ class DoctorListPage extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading({required this.onAddDoctor});
+  const _Heading({required this.summary, required this.onAddDoctor});
+
+  final Widget summary;
 
   /// Null hides the button.
   final VoidCallback? onAddDoctor;
@@ -224,7 +285,9 @@ class _Heading extends StatelessWidget {
               color: colors.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
+          summary,
+          const SizedBox(height: AppSpacing.md),
           const DoctorSearchField(),
           if (onAddDoctor != null) ...[
             const SizedBox(height: AppSpacing.sm),

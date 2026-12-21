@@ -54,8 +54,16 @@ class DoctorListState extends Equatable {
       ? null
       : drafts[doctorId] ?? entries![doctorId]?.totalQuantity ?? 0;
 
-  /// The lowest quantity the doctor can be set to.
-  int minQuantityOf(int doctorId) => entries?[doctorId]?.reviewedQuantity ?? 0;
+  /// The quantity of all doctors together, also those not in the list. Null
+  /// while it loads.
+  int? get totalQuantity => _quantities?.fold<int>(0, (sum, q) => sum + q);
+
+  /// How many doctors have a quantity. Null while it loads.
+  int? get doctorsWithRx => _quantities?.where((q) => q > 0).length;
+
+  Iterable<int>? get _quantities => entries == null
+      ? null
+      : {...entries!.keys, ...drafts.keys}.map((id) => quantityOf(id)!);
 
   /// [message] and [entries] are functions, so they can be set to null.
   DoctorListState copyWith({
