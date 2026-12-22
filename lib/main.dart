@@ -37,7 +37,7 @@ class App extends StatelessWidget {
       child: BlocBuilder<ThemeBloc, ThemeMode>(
         builder: (context, themeMode) {
           return MaterialApp.router(
-            title: "Exium Rx App",
+            title: "Exium RX",
             debugShowCheckedModeBanner: false,
             theme: theme.light(),
             darkTheme: theme.dark(),
