@@ -30,6 +30,16 @@ class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
 
+/// The user's details changed, for example after a profile update.
+class AuthUserChanged extends AuthEvent {
+  final UserEntity user;
+
+  const AuthUserChanged(this.user);
+
+  @override
+  List<Object?> get props => [user];
+}
+
 class _AuthSessionExpired extends AuthEvent {
   const _AuthSessionExpired();
 }

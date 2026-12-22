@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dartz/dartz.dart';
 import 'package:exium_rx_app/core/error/failures.dart';
@@ -8,7 +10,11 @@ import 'package:exium_rx_app/features/auth/domain/repositories/auth_repository.d
 import 'package:exium_rx_app/features/auth/domain/usecases/login.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/logout.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/reset_password.dart';
+import 'package:exium_rx_app/features/auth/domain/usecases/profile_image.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/restore_session.dart';
+import 'package:exium_rx_app/features/auth/domain/usecases/update_profile.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/edit_profile_bloc.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
 import 'package:exium_rx_app/core/usecases/usecase.dart';
@@ -40,6 +46,13 @@ class MockDoctorRepository extends Mock implements DoctorRepository {}
 
 const user = UserEntity(userId: 'U00001', role: 'mio', fullName: 'Test User');
 
+// A 1×1 transparent PNG
+final onePixelPng = Uint8List.fromList(
+  base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  ),
+);
+
 void main() {
   late MockAuthRepository repository;
   late MockDoctorRepository doctors;
@@ -48,6 +61,9 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const QueryParams(page: 1, size: 1));
     registerFallbackValue(DateTime(2026));
+    registerFallbackValue(
+      const ProfileInput(fullName: '', designation: '', email: '', mobile: ''),
+    );
   });
 
   setUp(() {
@@ -113,6 +129,8 @@ void main() {
       authBloc: bloc,
       createResetPasswordBloc: () =>
           ResetPasswordBloc(ResetPassword(repository)),
+      createEditProfileBloc: () =>
+          EditProfileBloc(UpdateProfile(repository)),
       createDoctorListBloc: () => DoctorListBloc(
         getDoctors: GetDoctors(doctors),
         getDayRx: GetDayRx(doctors), setRxQuantity: SetRxQuantity(doctors),
@@ -131,10 +149,21 @@ void main() {
       bloc.close();
     });
 
+    final images = ProfileImageCubit(
+      getImage: GetProfileImage(repository),
+      uploadImage: UploadProfileImage(repository),
+      removeImage: RemoveProfileImage(repository),
+      authBloc: bloc,
+    );
+    addTearDown(images.close);
+
     bloc.add(const AuthStarted());
     await tester.pumpWidget(
-      BlocProvider.value(
-        value: bloc,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: bloc),
+          BlocProvider.value(value: images),
+        ],
         child: MaterialApp.router(routerConfig: router.config),
       ),
     );
@@ -150,6 +179,11 @@ void main() {
       password: any(named: 'password'),
     ),
   ).thenAnswer((_) async => result);
+
+  Future<void> openProfile(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+  }
 
   Future<void> openTab(WidgetTester tester, String label) async {
     await tester.tap(
@@ -179,7 +213,7 @@ void main() {
     verify(() => repository.login(username: 'U00001', password: ' secret '))
         .called(1);
 
-    await openTab(tester, 'Profile');
+    await openProfile(tester);
     expect(find.text('Test User'), findsOneWidget);
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
@@ -239,7 +273,7 @@ void main() {
     ).thenAnswer((_) async => const Right(unit));
     await pumpApp(tester);
 
-    await openTab(tester, 'Profile');
+    await openProfile(tester);
     await tester.tap(find.text('Change password'));
     await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
@@ -256,6 +290,93 @@ void main() {
 
     expect(find.text('Password changed'), findsOneWidget);
     expect(find.text('Test User'), findsOneWidget);
+  });
+
+  // The button is below the photo and the fields, off a small screen
+  Future<void> submitProfile(WidgetTester tester) async {
+    await tester.ensureVisible(find.byType(ElevatedButton));
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('updates the profile', (tester) async {
+    restoreWith(const Right(user));
+    const input = ProfileInput(
+      fullName: 'New Name',
+      designation: 'Senior MIO',
+      email: 'new@example.com',
+      mobile: '',
+    );
+    when(() => repository.updateProfile(input)).thenAnswer(
+      (_) async => const Right(
+        UserEntity(
+          userId: 'U00001',
+          role: 'mio',
+          fullName: 'New Name',
+          designation: 'Senior MIO',
+          email: 'new@example.com',
+        ),
+      ),
+    );
+    await pumpApp(tester);
+    expect(find.text('TU'), findsOneWidget);
+
+    await openProfile(tester);
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    expect(find.text('Test User'), findsOneWidget);
+    await tester.enterText(fields.at(0), '  New Name ');
+    await tester.enterText(fields.at(2), 'not-an-email');
+    await submitProfile(tester);
+    expect(find.text('Designation is required'), findsOneWidget);
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+    verifyNever(() => repository.updateProfile(any()));
+
+    await tester.enterText(fields.at(1), 'Senior MIO');
+    await tester.enterText(fields.at(2), 'new@example.com');
+    await submitProfile(tester);
+
+    verify(() => repository.updateProfile(input)).called(1);
+    expect(find.text('Profile updated'), findsOneWidget);
+    // Back on the profile, with the new details
+    expect(find.text('New Name'), findsOneWidget);
+    expect(find.text('Senior MIO'), findsOneWidget);
+    expect(find.text('new@example.com'), findsOneWidget);
+  });
+
+  testWidgets('loads the photo, and removes it', (tester) async {
+    const withPhoto = UserEntity(
+      userId: 'U00001',
+      role: 'mio',
+      fullName: 'Test User',
+      imagePath: '/users/a.png',
+    );
+    restoreWith(const Right(withPhoto));
+    when(repository.getProfileImage).thenAnswer((_) async => Right(onePixelPng));
+    when(repository.removeProfileImage).thenAnswer((_) async => const Right(user));
+    await pumpApp(tester);
+
+    verify(repository.getProfileImage).called(1);
+    // The photo instead of the initials
+    expect(find.text('TU'), findsNothing);
+    expect(find.bySemanticsLabel('Profile photo'), findsOneWidget);
+
+    await openProfile(tester);
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Change photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Take a photo'), findsOneWidget);
+    await tester.tap(find.text('Remove photo'));
+    await tester.pumpAndSettle();
+
+    verify(repository.removeProfileImage).called(1);
+    expect(find.text('Photo removed'), findsOneWidget);
+    expect(find.bySemanticsLabel('Profile photo'), findsNothing);
+    expect(find.text('TU'), findsWidgets);
+    // Not loaded again
+    verifyNever(repository.getProfileImage);
   });
 
   final now = DateTime.now();

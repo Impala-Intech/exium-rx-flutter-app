@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dartz/dartz.dart';
 import 'package:exium_rx_app/core/error/failures.dart';
 import 'package:exium_rx_app/core/error/guard.dart';
@@ -5,6 +7,7 @@ import 'package:exium_rx_app/features/auth/data/datasources/auth_local_data_sour
 import 'package:exium_rx_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:exium_rx_app/features/auth/domain/entity/user_entity.dart';
 import 'package:exium_rx_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:exium_rx_app/features/auth/domain/usecases/update_profile.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   const AuthRepositoryImpl({
@@ -40,6 +43,22 @@ class AuthRepositoryImpl implements AuthRepository {
     );
     return unit;
   });
+
+  @override
+  Future<Either<Failure, UserEntity>> updateProfile(ProfileInput input) =>
+      guard(() => _remote.updateProfile(input));
+
+  @override
+  Future<Either<Failure, Uint8List>> getProfileImage() =>
+      guard(_remote.getProfileImage);
+
+  @override
+  Future<Either<Failure, UserEntity>> uploadProfileImage(Uint8List bytes) =>
+      guard(() => _remote.uploadProfileImage(bytes));
+
+  @override
+  Future<Either<Failure, UserEntity>> removeProfileImage() =>
+      guard(_remote.removeProfileImage);
 
   @override
   Future<Either<Failure, Unit>> logout() => guard(() async {

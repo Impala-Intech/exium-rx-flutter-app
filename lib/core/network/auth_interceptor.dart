@@ -46,6 +46,8 @@ class AuthInterceptor extends Interceptor {
       options.extra[_retriedKey] = true;
       // CookieManager adds the renewed cookie
       options.headers.remove(HttpHeaders.cookieHeader);
+      // A FormData can be sent only once
+      if (options.data case final FormData data) options.data = data.clone();
       handler.resolve(await _dio.fetch<dynamic>(options));
     } on DioException catch (error) {
       handler.next(error);

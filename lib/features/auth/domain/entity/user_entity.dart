@@ -7,6 +7,12 @@ class UserEntity extends Equatable {
   final String? fullName;
   final String? designation;
   final String? areaName;
+  final String? email;
+  final String? mobile;
+
+  /// Where the API keeps the user's photo; null when they have none. Changes
+  /// with every new photo.
+  final String? imagePath;
 
   const UserEntity({
     required this.userId,
@@ -14,8 +20,20 @@ class UserEntity extends Equatable {
     this.fullName,
     this.designation,
     this.areaName,
+    this.email,
+    this.mobile,
+    this.imagePath,
   });
 
   @override
-  List<Object?> get props => [userId, role, fullName, designation, areaName];
+  List<Object?> get props => [
+    userId,
+    role,
+    fullName,
+    designation,
+    areaName,
+    email,
+    mobile,
+    imagePath,
+  ];
 }

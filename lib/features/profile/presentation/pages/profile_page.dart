@@ -8,6 +8,7 @@ import 'package:exium_rx_app/core/widgets/glass.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/features/auth/domain/entity/user_entity.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:exium_rx_app/features/profile/presentation/widgets/profile_avatar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,6 +87,11 @@ class _UserPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            GestureDetector(
+              onTap: () => context.push(AppRoutes.editProfile),
+              child: const ProfileAvatar(size: 72),
+            ),
+            const SizedBox(height: AppSpacing.md),
             Text('Hello,', style: text.bodyLarge?.copyWith(color: _dimmed)),
             Text(
               user.fullName ?? user.userId,
@@ -105,6 +111,14 @@ class _UserPanel extends StatelessWidget {
             if (areaName != null) ...[
               const SizedBox(height: AppSpacing.sm),
               _Detail(icon: Icons.place_outlined, label: areaName),
+            ],
+            if (user.email case final email?) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _Detail(icon: Icons.mail_outline_rounded, label: email),
+            ],
+            if (user.mobile case final mobile?) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _Detail(icon: Icons.phone_outlined, label: mobile),
             ],
           ],
         ),
@@ -152,6 +166,14 @@ class _AccountCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Column(
         children: [
+          ListTile(
+            contentPadding: _tilePadding,
+            leading: const Icon(Icons.edit_outlined),
+            title: const Text('Edit profile'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => context.push(AppRoutes.editProfile),
+          ),
+          const Divider(height: 1),
           SwitchListTile(
             contentPadding: _tilePadding,
             secondary: const Icon(Icons.dark_mode_outlined),

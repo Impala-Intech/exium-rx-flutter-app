@@ -10,7 +10,9 @@ import 'package:exium_rx_app/features/auth/domain/repositories/auth_repository.d
 import 'package:exium_rx_app/features/auth/domain/usecases/login.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/logout.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/reset_password.dart';
+import 'package:exium_rx_app/features/auth/domain/usecases/profile_image.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/restore_session.dart';
+import 'package:exium_rx_app/features/auth/domain/usecases/update_profile.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
 import 'package:exium_rx_app/features/doctor/data/datasources/doctor_remote_data_source.dart';
@@ -29,6 +31,8 @@ import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_picker_blo
 import 'package:exium_rx_app/features/doctor/presentation/bloc/month_doctors_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/edit_profile_bloc.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,6 +77,19 @@ Future<void> init() async {
     ),
   );
   sl.registerFactory(() => ResetPasswordBloc(sl()));
+  sl.registerLazySingleton(() => UpdateProfile(sl()));
+  sl.registerFactory(() => EditProfileBloc(sl()));
+  sl.registerLazySingleton(() => GetProfileImage(sl()));
+  sl.registerLazySingleton(() => UploadProfileImage(sl()));
+  sl.registerLazySingleton(() => RemoveProfileImage(sl()));
+  sl.registerLazySingleton(
+    () => ProfileImageCubit(
+      getImage: sl(),
+      uploadImage: sl(),
+      removeImage: sl(),
+      authBloc: sl(),
+    ),
+  );
 
   // Doctor
   sl.registerLazySingleton<DoctorRemoteDataSource>(
@@ -103,6 +120,7 @@ Future<void> init() async {
     () => AppRouter(
       authBloc: sl(),
       createResetPasswordBloc: () => sl<ResetPasswordBloc>(),
+      createEditProfileBloc: () => sl<EditProfileBloc>(),
       createDoctorListBloc: () => sl<DoctorListBloc>(),
       createDoctorBloc: () => sl<CreateDoctorBloc>(),
       createRxHistoryBloc: () => sl<RxHistoryBloc>(),

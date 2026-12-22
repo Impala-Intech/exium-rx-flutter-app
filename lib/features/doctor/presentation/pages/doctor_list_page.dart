@@ -3,8 +3,8 @@ import 'dart:math' as math;
 
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/core/router/router.dart';
-import 'package:exium_rx_app/core/widgets/exium_logo.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
+import 'package:exium_rx_app/core/widgets/main_app_bar.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_day.dart';
@@ -120,7 +120,7 @@ class DoctorListPage extends StatelessWidget {
     );
 
     return GradientScaffold(
-      appBar: AppBar(title: const ExiumLogo(width: 120)),
+      appBar: const MainAppBar(),
       body: BlocListener<DoctorListBloc, DoctorListState>(
         listenWhen: (previous, current) =>
             current.saveError != previous.saveError,
@@ -167,7 +167,7 @@ class DoctorListPage extends StatelessWidget {
     final bloc = context.read<DoctorListBloc>();
     final doctors = state.doctors;
     if (state.status == DoctorListStatus.failed) {
-      return SliverToBoxAdapter(
+      return SliverTableStatus(
         child: ListFailed(
           message: state.message ?? '',
           onRetry: () => bloc.add(const DoctorListRequested()),
@@ -175,7 +175,7 @@ class DoctorListPage extends StatelessWidget {
       );
     }
     if (doctors.isEmpty) {
-      return SliverToBoxAdapter(
+      return SliverTableStatus(
         child: state.status == DoctorListStatus.loading
             ? const ListLoading()
             : ListMessage(
@@ -247,14 +247,13 @@ class _Heading extends StatelessWidget {
         ),
         if (onAddDoctor != null) ...[
           const SizedBox(height: AppSpacing.sm),
-          OutlinedButton.icon(
+          FilledButton.icon(
             onPressed: onAddDoctor,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.onSurface,
-              backgroundColor: colors.surface.withValues(alpha: 0.4),
+            style: FilledButton.styleFrom(
+              foregroundColor: colors.onSecondary,
+              backgroundColor: colors.secondary,
               minimumSize: const Size(double.infinity, 44),
               shape: const StadiumBorder(),
-              side: BorderSide(color: colors.secondary),
             ),
             icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
             label: const Text('Doctor'),

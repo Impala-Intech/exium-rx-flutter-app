@@ -16,9 +16,7 @@ class RxTableHeader extends StatelessWidget {
     return TableCells(
       number: Text('#', style: style),
       main: Text('Date', style: style),
-      others: [
-        (width: _quantityWidth, child: Text('Rx', style: style)),
-      ],
+      others: [(width: _quantityWidth, child: Text('Rx', style: style))],
     );
   }
 }

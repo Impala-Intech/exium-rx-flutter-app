@@ -8,6 +8,8 @@ class ApiUrls {
   static const login = '/api/v1/auth/user/login';
   static const logout = '/api/v1/auth/user/logout';
   static const resetPassword = '/api/v1/auth/user/reset-password';
+  static const profile = '/api/v1/auth/user/profile';
+  static const profileImage = '/api/v1/auth/user/image';
   static const refreshToken = '/api/v1/auth/token/refresh';
   static const doctor = '/api/v1/doctor';
   static const doctorRx = '/api/v1/doctor-rx';

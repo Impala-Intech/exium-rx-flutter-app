@@ -55,7 +55,7 @@ class RxHistoryPage extends StatelessWidget {
     final bloc = context.read<RxHistoryBloc>();
     final entries = state.entries;
     if (state.status == RxHistoryStatus.failed) {
-      return SliverToBoxAdapter(
+      return SliverTableStatus(
         child: ListFailed(
           message: state.message ?? '',
           onRetry: () => bloc.add(const RxHistoryRequested()),
@@ -63,7 +63,7 @@ class RxHistoryPage extends StatelessWidget {
       );
     }
     if (entries.isEmpty) {
-      return SliverToBoxAdapter(
+      return SliverTableStatus(
         child: state.status == RxHistoryStatus.loading
             ? const ListLoading()
             : ListMessage(

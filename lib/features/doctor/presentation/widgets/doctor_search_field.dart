@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DoctorSearchField extends StatefulWidget {
   const DoctorSearchField({super.key, required this.onSearched});
 
-  /// Called with an empty text when the field is cleared.
+  /// Called once typing pauses, at once on submit or when the field is
+  /// cleared (with an empty text). Not called again for the same text.
   final ValueChanged<String> onSearched;
+
+  /// How long typing must pause before searching.
+  static const debounce = Duration(milliseconds: 400);
 
   @override
   State<DoctorSearchField> createState() => _DoctorSearchFieldState();
@@ -13,16 +19,34 @@ class DoctorSearchField extends StatefulWidget {
 
 class _DoctorSearchFieldState extends State<DoctorSearchField> {
   final _controller = TextEditingController();
+  Timer? _debounce;
+  String _lastSearch = '';
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
+  void _emit() {
+    _debounce?.cancel();
+    final search = _controller.text.trim();
+    if (search == _lastSearch) return;
+    _lastSearch = search;
+    widget.onSearched(search);
+  }
+
   void _search() {
     FocusScope.of(context).unfocus();
-    widget.onSearched(_controller.text);
+    _emit();
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    // Clearing the field shows all doctors again, without waiting
+    if (value.trim().isEmpty) return _emit();
+    _debounce = Timer(DoctorSearchField.debounce, _emit);
   }
 
   @override
@@ -40,10 +64,7 @@ class _DoctorSearchFieldState extends State<DoctorSearchField> {
       style: theme.textTheme.bodyMedium?.copyWith(letterSpacing: 0),
       textInputAction: TextInputAction.search,
       onSubmitted: (_) => _search(),
-      // Clearing the field shows all doctors again
-      onChanged: (value) {
-        if (value.isEmpty) widget.onSearched('');
-      },
+      onChanged: _onChanged,
       decoration: InputDecoration(
         hintText: 'Search by name, master ID, chamber ID',
         hintMaxLines: 1,

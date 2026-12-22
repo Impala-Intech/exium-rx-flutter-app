@@ -1,7 +1,7 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
-import 'package:exium_rx_app/core/widgets/exium_logo.dart';
 import 'package:exium_rx_app/core/widgets/glass.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
+import 'package:exium_rx_app/core/widgets/main_app_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A page with only a [SliverTableCard], which can be pulled down to refresh.
@@ -23,7 +23,7 @@ class TablePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GradientScaffold(
-    appBar: AppBar(title: const ExiumLogo(width: 120)),
+    appBar: const MainAppBar(),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
@@ -181,4 +181,24 @@ class TableCells extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A message, loader or error in place of the rows of a table, with a line
+/// under the header like the rows have.
+class SliverTableStatus extends StatelessWidget {
+  const SliverTableStatus({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+        ),
+      ),
+      child: child,
+    ),
+  );
 }

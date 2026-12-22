@@ -3,6 +3,7 @@ import 'package:exium_rx_app/core/config/theme/theme_cubit.dart';
 import 'package:exium_rx_app/core/config/theme/utils.dart';
 import 'package:exium_rx_app/core/router/router.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
 import 'package:exium_rx_app/injection_container.dart' as di;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -29,6 +30,7 @@ class App extends StatelessWidget {
       providers: [
         BlocProvider.value(value: di.sl<ThemeCubit>()),
         BlocProvider.value(value: di.sl<AuthBloc>()),
+        BlocProvider.value(value: di.sl<ProfileImageCubit>()),
       ],
       child: BlocBuilder<ThemeCubit, ThemeMode>(
         builder: (context, themeMode) {

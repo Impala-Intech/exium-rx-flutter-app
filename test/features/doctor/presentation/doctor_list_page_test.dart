@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:dartz/dartz.dart' hide State;
+import 'package:exium_rx_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:exium_rx_app/features/auth/domain/usecases/profile_image.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
 import 'package:exium_rx_app/core/config/theme/theme.dart';
 import 'package:exium_rx_app/core/error/failures.dart';
 import 'package:exium_rx_app/core/usecases/usecase.dart';
@@ -26,6 +29,8 @@ class MockDoctorRepository extends Mock implements DoctorRepository {}
 
 class MockAuthBloc extends Mock implements AuthBloc {}
 
+class MockAuthRepository extends Mock implements AuthRepository {}
+
 DoctorEntity doctor(int id) => DoctorEntity(
   id: id,
   masterId: 'M$id',
@@ -45,6 +50,17 @@ RxEntity rx(int id, int quantity, {RxStatus status = RxStatus.pending}) =>
       time: DateTime.utc(2026),
       status: status,
     );
+
+// The user has no photo, so the repository isn't asked for one
+ProfileImageCubit profileImageCubit(AuthBloc auth) {
+  final repository = MockAuthRepository();
+  return ProfileImageCubit(
+    getImage: GetProfileImage(repository),
+    uploadImage: UploadProfileImage(repository),
+    removeImage: RemoveProfileImage(repository),
+    authBloc: auth,
+  );
+}
 
 void main() {
   late MockDoctorRepository repository;
@@ -88,6 +104,7 @@ void main() {
         providers: [
           BlocProvider<AuthBloc>.value(value: auth),
           BlocProvider.value(value: bloc),
+          BlocProvider(create: (_) => profileImageCubit(auth)),
         ],
         child: MaterialApp(
           theme: MaterialTheme(Typography.material2021().englishLike).light(),

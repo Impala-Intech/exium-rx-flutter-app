@@ -71,7 +71,7 @@ class DoctorHistoryPage extends StatelessWidget {
       ),
       header: const RxCountHeader(label: 'Month'),
       rows: doctor == null
-          ? const SliverToBoxAdapter(
+          ? const SliverTableStatus(
               child: ListMessage('Select a doctor to see the Rx of each month'),
             )
           : MonthlyRxRows(

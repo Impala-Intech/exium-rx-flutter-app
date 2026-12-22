@@ -80,11 +80,6 @@ class _AppShellState extends State<AppShell> {
                 selectedIcon: Icon(Icons.receipt_long_rounded),
                 label: 'Doctor history',
               ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline_rounded),
-                selectedIcon: Icon(Icons.person_rounded),
-                label: 'Profile',
-              ),
             ],
           ),
         ),

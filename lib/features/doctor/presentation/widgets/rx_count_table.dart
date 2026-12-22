@@ -18,9 +18,7 @@ class RxCountHeader extends StatelessWidget {
     return TableCells(
       number: Text('#', style: style),
       main: Text(label, style: style),
-      others: [
-        (width: _quantityWidth, child: Text('Total Rx', style: style)),
-      ],
+      others: [(width: _quantityWidth, child: Text('Total Rx', style: style))],
     );
   }
 }

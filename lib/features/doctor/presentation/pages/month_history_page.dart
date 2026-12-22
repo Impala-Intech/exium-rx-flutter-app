@@ -38,7 +38,7 @@ class MonthHistoryPage extends StatelessWidget {
     final state = bloc.state;
     final doctors = state.doctors;
     if (state.status == MonthDoctorsStatus.failed) {
-      return SliverToBoxAdapter(
+      return SliverTableStatus(
         child: ListFailed(
           message: state.message ?? '',
           onRetry: () => bloc.add(const MonthDoctorsRequested()),
@@ -46,7 +46,7 @@ class MonthHistoryPage extends StatelessWidget {
       );
     }
     if (doctors.isEmpty) {
-      return SliverToBoxAdapter(
+      return SliverTableStatus(
         child: state.status == MonthDoctorsStatus.loading
             ? const ListLoading()
             : const ListMessage('There are no Rx entries in this month'),

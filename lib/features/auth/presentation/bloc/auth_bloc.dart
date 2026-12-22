@@ -23,6 +23,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthStarted>(_onStarted);
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
+    on<AuthUserChanged>(_onUserChanged);
     on<_AuthSessionExpired>(_onSessionExpired);
 
     _sessionExpiredSubscription = onSessionExpired.listen(
@@ -78,6 +79,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         (_) => const Unauthenticated(),
       ),
     );
+  }
+
+  void _onUserChanged(AuthUserChanged event, Emitter<AuthState> emit) {
+    if (state is! Authenticated) return;
+    emit(Authenticated(event.user));
   }
 
   void _onSessionExpired(_AuthSessionExpired event, Emitter<AuthState> emit) {

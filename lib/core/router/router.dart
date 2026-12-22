@@ -18,6 +18,8 @@ import 'package:exium_rx_app/features/doctor/presentation/pages/doctor_list_page
 import 'package:exium_rx_app/features/doctor/presentation/pages/history_page.dart';
 import 'package:exium_rx_app/features/doctor/presentation/pages/month_history_page.dart';
 import 'package:exium_rx_app/features/doctor/presentation/pages/rx_history_page.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/edit_profile_bloc.dart';
+import 'package:exium_rx_app/features/profile/presentation/pages/edit_profile_page.dart';
 import 'package:exium_rx_app/features/profile/presentation/pages/profile_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,6 +32,7 @@ abstract class AppRoutes {
   static const history = '/history';
   static const doctorHistory = '/doctor-history';
   static const profile = '/profile';
+  static const editProfile = '/profile/edit';
   static const resetPassword = '/reset-password';
 
   /// The Rx count of each doctor in a month.
@@ -47,6 +50,7 @@ class AppRouter {
   AppRouter({
     required AuthBloc authBloc,
     required ResetPasswordBloc Function() createResetPasswordBloc,
+    required EditProfileBloc Function() createEditProfileBloc,
     required DoctorListBloc Function() createDoctorListBloc,
     required CreateDoctorBloc Function() createDoctorBloc,
     required RxHistoryBloc Function() createRxHistoryBloc,
@@ -111,14 +115,6 @@ class AppRouter {
                 ),
               ],
             ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.profile,
-                  builder: (context, state) => const ProfilePage(),
-                ),
-              ],
-            ),
           ],
         ),
         GoRoute(
@@ -157,6 +153,19 @@ class AppRouter {
               ),
             );
           },
+        ),
+        GoRoute(
+          path: AppRoutes.profile,
+          builder: (context, state) => const ProfilePage(),
+          routes: [
+            GoRoute(
+              path: 'edit',
+              builder: (context, state) => BlocProvider(
+                create: (_) => createEditProfileBloc(),
+                child: const EditProfilePage(),
+              ),
+            ),
+          ],
         ),
         GoRoute(
           path: AppRoutes.resetPassword,
