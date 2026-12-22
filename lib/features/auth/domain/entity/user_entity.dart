@@ -25,6 +25,12 @@ class UserEntity extends Equatable {
     this.imagePath,
   });
 
+  /// An mio has the tabs with the doctor list as home.
+  bool get isMio => role == 'mio';
+
+  /// An rm has the tabs too, with the Rx of their region as home.
+  bool get isRm => role == 'rm';
+
   @override
   List<Object?> get props => [
     userId,

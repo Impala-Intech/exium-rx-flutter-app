@@ -75,7 +75,7 @@ class RxTableRow extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: _StatusBadge(rx.status),
+                  child: RxStatusBadge(rx.status),
                 ),
               ],
             ),
@@ -86,8 +86,8 @@ class RxTableRow extends StatelessWidget {
   }
 }
 
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge(this.status);
+class RxStatusBadge extends StatelessWidget {
+  const RxStatusBadge(this.status, {super.key});
 
   final RxStatus status;
 

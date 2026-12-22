@@ -214,8 +214,6 @@ class MaterialTheme {
       thickness: 1,
       space: AppSpacing.lg,
     ),
-    tabBarTheme: TabBarThemeData(
-      labelColor: _secondaryText(colorScheme),
-    ),
+    tabBarTheme: TabBarThemeData(labelColor: _secondaryText(colorScheme)),
   );
 }

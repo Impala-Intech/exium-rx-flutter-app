@@ -10,6 +10,7 @@ class RxModel extends RxEntity {
     required super.status,
     super.brandId,
     super.brandName,
+    super.addedBy,
   });
 
   factory RxModel.fromJson(Map<String, dynamic> json) => RxModel(
@@ -22,5 +23,11 @@ class RxModel extends RxEntity {
     status: RxStatus.values.asNameMap()[json['status']] ?? RxStatus.pending,
     brandId: json['brand_id'] as int?,
     brandName: (json['brand'] as Map?)?['name'] as String?,
+    addedBy: _nameOf(json['user'] as Map?),
   );
+
+  static String? _nameOf(Map? user) {
+    final information = user?['user_information'] as Map?;
+    return information?['full_name'] as String? ?? user?['user_id'] as String?;
+  }
 }

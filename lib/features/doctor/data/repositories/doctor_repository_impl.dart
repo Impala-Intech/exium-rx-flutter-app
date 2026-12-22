@@ -33,10 +33,6 @@ class DoctorRepositoryImpl implements DoctorRepository {
   }) => guard(() => _remote.getMonthlyRx(year: year, doctorId: doctorId));
 
   @override
-  Future<Either<Failure, DoctorRxPage>> getDoctorsRx(QueryParams params) =>
-      guard(() => _remote.getDoctorsRx(params));
-
-  @override
   Future<Either<Failure, Unit>> createDoctor(CreateDoctorParams params) =>
       guard(() async {
         await _remote.createDoctor(params);

@@ -4,11 +4,18 @@ import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DoctorSearchField extends StatefulWidget {
-  const DoctorSearchField({super.key, required this.onSearched});
+  const DoctorSearchField({
+    super.key,
+    required this.onSearched,
+    this.hintText = 'Search by name, master ID, chamber ID',
+  });
 
   /// Called once typing pauses, at once on submit or when the field is
   /// cleared (with an empty text). Not called again for the same text.
   final ValueChanged<String> onSearched;
+
+  /// Says what the search looks in.
+  final String hintText;
 
   /// How long typing must pause before searching.
   static const debounce = Duration(milliseconds: 400);
@@ -66,7 +73,7 @@ class _DoctorSearchFieldState extends State<DoctorSearchField> {
       onSubmitted: (_) => _search(),
       onChanged: _onChanged,
       decoration: InputDecoration(
-        hintText: 'Search by name, master ID, chamber ID',
+        hintText: widget.hintText,
         hintMaxLines: 1,
         enabledBorder: border,
         focusedBorder: border.copyWith(

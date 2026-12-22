@@ -45,3 +45,28 @@ class FilterButton extends StatelessWidget {
     );
   }
 }
+
+final _firstRxDate = DateTime(2020);
+
+/// Asks for the dates of a filter. Null when it was cancelled.
+Future<DateTimeRange?> pickRxDates(
+  BuildContext context, {
+  DateTime? from,
+  DateTime? to,
+}) => showDateRangePicker(
+  context: context,
+  firstDate: _firstRxDate,
+  lastDate: DateTime.now(),
+  initialDateRange: from != null && to != null
+      ? DateTimeRange(start: from, end: to)
+      : null,
+  helpText: 'Select dates',
+  saveText: 'Apply',
+);
+
+/// The value of a [FilterButton] for the dates; null when they are not set.
+String? rxDatesLabel(BuildContext context, DateTime? from, DateTime? to) {
+  if (from == null || to == null) return null;
+  final format = MaterialLocalizations.of(context).formatShortDate;
+  return from == to ? format(from) : '${format(from)} – ${format(to)}';
+}

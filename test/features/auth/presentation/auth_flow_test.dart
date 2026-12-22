@@ -27,17 +27,29 @@ import 'package:exium_rx_app/features/doctor/domain/repositories/doctor_reposito
 import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/set_rx_quantity.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors.dart';
-import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_monthly_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_rx_history.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_day_rx.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/create_doctor_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_picker_bloc.dart';
-import 'package:exium_rx_app/features/doctor/presentation/bloc/month_doctors_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:exium_rx_app/features/report/domain/entity/colleague.dart';
+import 'package:exium_rx_app/features/report/domain/entity/month_report.dart';
+import 'package:exium_rx_app/features/report/domain/repositories/report_repository.dart';
+import 'package:exium_rx_app/features/report/domain/usecases/get_colleagues.dart';
+import 'package:exium_rx_app/features/report/domain/usecases/get_month_report.dart';
+import 'package:exium_rx_app/features/report/presentation/bloc/colleagues_bloc.dart';
+import 'package:exium_rx_app/features/report/presentation/bloc/month_report_bloc.dart';
+import 'package:exium_rx_app/features/rm/domain/entity/colleague_doctor.dart';
+import 'package:exium_rx_app/features/rm/domain/entity/region_rx.dart';
+import 'package:exium_rx_app/features/rm/domain/repositories/rm_repository.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_doctors.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_region_rx.dart';
+import 'package:exium_rx_app/features/rm/presentation/bloc/colleague_doctors_bloc.dart';
+import 'package:exium_rx_app/features/rm/presentation/bloc/region_rx_bloc.dart';
 import 'package:exium_rx_app/features/update/data/datasources/release_remote_data_source.dart';
 import 'package:exium_rx_app/features/update/data/repositories/update_repository_impl.dart';
 import 'package:exium_rx_app/features/update/domain/usecases/check_for_update.dart';
@@ -45,12 +57,17 @@ import 'package:exium_rx_app/features/update/domain/usecases/download_update.dar
 import 'package:exium_rx_app/features/update/domain/usecases/install_update.dart';
 import 'package:exium_rx_app/features/update/presentation/bloc/update_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository {}
 
 class MockDoctorRepository extends Mock implements DoctorRepository {}
+
+class MockRmRepository extends Mock implements RmRepository {}
+
+class MockReportRepository extends Mock implements ReportRepository {}
 
 const user = UserEntity(userId: 'U00001', role: 'mio', fullName: 'Test User');
 
@@ -64,11 +81,14 @@ final onePixelPng = Uint8List.fromList(
 void main() {
   late MockAuthRepository repository;
   late MockDoctorRepository doctors;
+  late MockRmRepository rm;
+  late MockReportRepository reports;
   late StreamController<void> sessionExpired;
 
   setUpAll(() {
     registerFallbackValue(const QueryParams(page: 1, size: 1));
     registerFallbackValue(DateTime(2026));
+    registerFallbackValue(const RegionRxFilter());
     registerFallbackValue(
       const ProfileInput(fullName: '', designation: '', email: '', mobile: ''),
     );
@@ -113,13 +133,97 @@ void main() {
           ),
       ]),
     );
-    when(() => doctors.getDoctorsRx(any())).thenAnswer(
-      (_) async => const Right(
-        DoctorRxPage(
+    reports = MockReportRepository();
+    when(reports.getColleagues).thenAnswer(
+      (_) async => const Right([
+        Colleague(
+          userId: 'U00001',
+          fullName: 'Mio User',
+          designation: 'Medical Information Officer',
+          areaName: 'Area 1',
+          regionName: 'Region A',
+        ),
+        Colleague(userId: 'U00004', fullName: 'Other Mio'),
+      ]),
+    );
+    when(
+      () => reports.getMonthReport(
+        month: any(named: 'month'),
+        compareMonth: any(named: 'compareMonth'),
+        userId: any(named: 'userId'),
+      ),
+    ).thenAnswer((invocation) async {
+      final compareMonth =
+          invocation.namedArguments[#compareMonth] as DateTime?;
+      return Right(
+        MonthReport(
+          month: invocation.namedArguments[#month] as DateTime,
+          compareMonth: compareMonth,
+          quantity: 9,
+          compareQuantity: compareMonth == null ? null : 4,
           doctors: [
-            DoctorRx(doctorId: 1, doctorName: 'Test Doctor', quantity: 9),
+            DoctorMonthRx(
+              doctorId: 1,
+              doctorName: 'Test Doctor',
+              quantity: 9,
+              compareQuantity: compareMonth == null ? null : 4,
+            ),
+          ],
+        ),
+      );
+    });
+    rm = MockRmRepository();
+    when(
+      () => rm.getRegionRx(
+        any(),
+        page: any(named: 'page'),
+        size: any(named: 'size'),
+      ),
+    ).thenAnswer(
+      (_) async => Right(
+        RegionRxPage(
+          entries: [
+            RxEntity(
+              id: 2,
+              doctorId: 1,
+              doctorName: 'Region Doctor',
+              quantity: 7,
+              time: DateTime.utc(2026, 3, 9),
+              status: RxStatus.pending,
+              addedBy: 'Mio User',
+            ),
           ],
           hasNext: false,
+          totalCount: 1,
+        ),
+      ),
+    );
+    when(
+      () => rm.getColleagueDoctors(
+        any(),
+        page: any(named: 'page'),
+        size: any(named: 'size'),
+      ),
+    ).thenAnswer(
+      (_) async => const Right(
+        ColleagueDoctorsPage(
+          doctors: [
+            ColleagueDoctor(
+              doctorId: 1,
+              doctorName: 'Region Doctor',
+              masterId: 'M1',
+              quantity: 7,
+              entries: 2,
+            ),
+            ColleagueDoctor(
+              doctorId: 3,
+              doctorName: 'Quiet Doctor',
+              quantity: 0,
+              entries: 0,
+            ),
+          ],
+          hasNext: false,
+          totalCount: 2,
         ),
       ),
     );
@@ -148,9 +252,17 @@ void main() {
       createMonthlyRxBloc: () => MonthlyRxBloc(GetMonthlyRx(doctors)),
       createDoctorMonthlyRxBloc: () =>
           DoctorMonthlyRxBloc(GetMonthlyRx(doctors)),
-      createMonthDoctorsBloc: (month) =>
-          MonthDoctorsBloc(GetDoctorsRx(doctors), month: month),
+      createMonthReportBloc: (month, {required requiresColleague}) =>
+          MonthReportBloc(
+            GetMonthReport(reports),
+            month: month,
+            requiresColleague: requiresColleague,
+          ),
       createDoctorPickerBloc: () => DoctorPickerBloc(GetDoctors(doctors)),
+      createRegionRxBloc: () => RegionRxBloc(GetRegionRx(rm)),
+      createColleagueDoctorsBloc: () =>
+          ColleagueDoctorsBloc(GetColleagueDoctors(rm)),
+      createColleaguesBloc: () => ColleaguesBloc(GetColleagues(reports)),
     );
     addTearDown(() {
       router.dispose();
@@ -243,6 +355,224 @@ void main() {
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Log in'), findsOneWidget);
+  });
+
+  const rmUser = UserEntity(userId: 'U00002', role: 'rm', fullName: 'Rm User');
+  Future<void> pickColleague(WidgetTester tester, String name) async {
+    await tester.tap(
+      find.widgetWithIcon(InputChip, Icons.person_search_outlined),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(name));
+    await tester.pumpAndSettle();
+  }
+
+  RegionRxFilter lastRegionFilter() =>
+      verify(
+            () => rm.getRegionRx(
+              captureAny(),
+              page: any(named: 'page'),
+              size: any(named: 'size'),
+            ),
+          ).captured.last
+          as RegionRxFilter;
+
+  RegionRxFilter lastColleagueFilter() =>
+      verify(
+            () => rm.getColleagueDoctors(
+              captureAny(),
+              page: any(named: 'page'),
+              size: any(named: 'size'),
+            ),
+          ).captured.last
+          as RegionRxFilter;
+
+  testWidgets('shows an rm the report of a colleague once chosen', (
+    tester,
+  ) async {
+    restoreWith(const Left(SessionExpiredFailure()));
+    loginWith(const Right(rmUser));
+    await pumpApp(tester);
+
+    await submitLogin(tester);
+    expect(find.text('Colleague Report'), findsOneWidget);
+    expect(find.text('Select a colleague to see their report'), findsOneWidget);
+    expect(find.text('Exium Rx Generation'), findsNothing);
+    verifyNever(
+      () => rm.getColleagueDoctors(
+        any(),
+        page: any(named: 'page'),
+        size: any(named: 'size'),
+      ),
+    );
+
+    await pickColleague(tester, 'All colleagues');
+    expect(find.text('Region Doctor'), findsOneWidget);
+    expect(find.text('2 entries'), findsOneWidget);
+    // A doctor without any Rx is listed too
+    expect(find.text('Quiet Doctor'), findsOneWidget);
+    expect(find.text('0 Qty.'), findsOneWidget);
+    expect(find.text('2 doctors'), findsOneWidget);
+    expect(lastColleagueFilter().colleague?.userId, isNull);
+
+    await pickColleague(tester, 'Mio User');
+    expect(
+      find.text('Designation  Medical Information Officer', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Region  Region A', findRichText: true), findsOneWidget);
+    expect(lastColleagueFilter().colleague?.userId, 'U00001');
+
+    // Below the colleague's details and the filters
+    await tester.ensureVisible(find.text('Region Doctor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Region Doctor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rx entries of this doctor'), findsOneWidget);
+    verify(
+      () => doctors.getRxHistory(
+        any(that: isA<QueryParams>().having((p) => p.doctorId, 'doctorId', 1)),
+      ),
+    ).called(1);
+  });
+
+  testWidgets('searches the colleagues of an rm', (tester) async {
+    restoreWith(const Right(rmUser));
+    await pumpApp(tester);
+
+    await tester.tap(
+      find.widgetWithIcon(InputChip, Icons.person_search_outlined),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 colleagues'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'other');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Other Mio'), findsOneWidget);
+    expect(find.text('Mio User'), findsNothing);
+    expect(find.text('All colleagues'), findsNothing);
+  });
+
+  testWidgets('shows an rm the last 7 days of a doctor', (tester) async {
+    when(() => doctors.getDoctors(any())).thenAnswer(
+      (_) async => const Right(
+        DoctorPage(
+          doctors: [
+            DoctorEntity(
+              id: 7,
+              masterId: 'M7',
+              childId: 'C7',
+              fullName: 'Picked Doctor',
+            ),
+          ],
+          hasNext: false,
+        ),
+      ),
+    );
+    restoreWith(const Right(rmUser));
+    await pumpApp(tester);
+
+    await openTab(tester, 'Doctors');
+    expect(
+      find.text('Select a doctor to see their last 7 days'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Select doctor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Master ID M7 · Chamber ID C7'));
+    await tester.pumpAndSettle();
+    expect(find.text('Region Doctor'), findsOneWidget);
+    final filter = lastRegionFilter();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    expect(filter.doctor?.id, 7);
+    expect(
+      (filter.from, filter.to),
+      (DateTime(today.year, today.month, today.day - 6), today),
+    );
+    expect(filter.colleague, isNull);
+  });
+
+  testWidgets('shows an rm the month report of a colleague, compared', (
+    tester,
+  ) async {
+    restoreWith(const Right(rmUser));
+    await pumpApp(tester);
+
+    await openTab(tester, 'Monthly');
+    expect(find.text('Select a colleague to see their report'), findsOneWidget);
+    verifyNever(
+      () => reports.getMonthReport(
+        month: any(named: 'month'),
+        compareMonth: any(named: 'compareMonth'),
+        userId: any(named: 'userId'),
+      ),
+    );
+
+    await pickColleague(tester, 'Mio User');
+    expect(find.text('Region  Region A', findRichText: true), findsOneWidget);
+    expect(find.text('Test Doctor'), findsOneWidget);
+    expect(find.text('9 Qty.'), findsOneWidget);
+    final now = DateTime.now();
+    final thisMonth = DateTime(now.year, now.month);
+    verify(() => reports.getMonthReport(month: thisMonth, userId: 'U00001'))
+        .called(1);
+
+    await tester.tap(find.text('Compare with a month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compare with'), findsOneWidget);
+    // The month before is selected at first
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    final lastMonth = DateTime(now.year, now.month - 1);
+    verify(
+      () => reports.getMonthReport(
+        month: thisMonth,
+        compareMonth: lastMonth,
+        userId: 'U00001',
+      ),
+    ).called(1);
+    expect(find.text('+5'), findsWidgets);
+    // The total and the doctor's
+    expect(find.text('9'), findsNWidgets(2));
+    expect(find.text('4'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Stop comparing'));
+    await tester.pumpAndSettle();
+    expect(find.text('9 Qty.'), findsOneWidget);
+  });
+
+  testWidgets('keeps an rm out of the mio home', (tester) async {
+    restoreWith(
+      const Right(
+        UserEntity(userId: 'U00002', role: 'rm', fullName: 'Rm User'),
+      ),
+    );
+    await pumpApp(tester);
+    expect(find.text('Colleague Report'), findsOneWidget);
+
+    final router = GoRouter.of(tester.element(find.text('Colleague Report')));
+    router.go(AppRoutes.home);
+    await tester.pumpAndSettle();
+    expect(find.text('Colleague Report'), findsOneWidget);
+    expect(find.text('Exium Rx Generation'), findsNothing);
+  });
+
+  testWidgets('shows the dashboard to the roles without tabs', (tester) async {
+    restoreWith(const Left(SessionExpiredFailure()));
+    loginWith(
+      const Right(
+        UserEntity(userId: 'U00003', role: 'zm', fullName: 'Zm User'),
+      ),
+    );
+    await pumpApp(tester);
+
+    await submitLogin(tester);
+    expect(find.text('Hello, Zm User'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await openProfile(tester);
+    expect(find.text('Zm User'), findsOneWidget);
   });
 
   testWidgets('shows why a login failed', (tester) async {
@@ -433,13 +763,20 @@ void main() {
     expect(find.text(nameOf(thisMonth)), findsOneWidget);
     expect(find.text('Test Doctor'), findsOneWidget);
     expect(find.text('9 Qty.'), findsOneWidget);
-    final params =
-        verify(() => doctors.getDoctorsRx(captureAny())).captured.single
-            as QueryParams;
-    expect(
-      (params.from, params.to),
-      (thisMonth, DateTime(now.year, now.month + 1, 0)),
-    );
+    verify(() => reports.getMonthReport(month: thisMonth)).called(1);
+
+    // Compared with the month before
+    await tester.tap(find.text('Compare with a month'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    verify(
+      () => reports.getMonthReport(
+        month: thisMonth,
+        compareMonth: DateTime(now.year, now.month - 1),
+      ),
+    ).called(1);
+    expect(find.text('+5'), findsWidgets);
 
     // Back goes to the months, then to the home tab
     await tester.binding.handlePopRoute();

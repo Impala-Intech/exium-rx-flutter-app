@@ -11,29 +11,3 @@ class MonthRx extends Equatable {
   @override
   List<Object?> get props => [month, quantity];
 }
-
-/// The total quantity of a doctor.
-class DoctorRx extends Equatable {
-  final int doctorId;
-  final String doctorName;
-  final int quantity;
-
-  const DoctorRx({
-    required this.doctorId,
-    required this.doctorName,
-    required this.quantity,
-  });
-
-  @override
-  List<Object?> get props => [doctorId, doctorName, quantity];
-}
-
-class DoctorRxPage extends Equatable {
-  final List<DoctorRx> doctors;
-  final bool hasNext;
-
-  const DoctorRxPage({required this.doctors, required this.hasNext});
-
-  @override
-  List<Object?> get props => [doctors, hasNext];
-}

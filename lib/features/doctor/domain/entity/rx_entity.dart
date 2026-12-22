@@ -22,6 +22,10 @@ class RxEntity extends Equatable {
   final int? brandId;
   final String? brandName;
 
+  /// The name of the user who added it, or their user ID when they have no
+  /// name. Null when the API left it out.
+  final String? addedBy;
+
   const RxEntity({
     required this.id,
     required this.doctorId,
@@ -31,6 +35,7 @@ class RxEntity extends Equatable {
     required this.status,
     this.brandId,
     this.brandName,
+    this.addedBy,
   });
 
   /// The calendar date in Bangladesh, without a time.
@@ -53,6 +58,7 @@ class RxEntity extends Equatable {
     status,
     brandId,
     brandName,
+    addedBy,
   ];
 }
 

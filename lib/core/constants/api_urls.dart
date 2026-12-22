@@ -14,7 +14,9 @@ class ApiUrls {
   static const doctor = '/api/v1/doctor';
   static const doctorRx = '/api/v1/doctor-rx';
   static const monthlyRx = '/api/v1/doctor-rx/monthly';
-  static const rxByDoctor = '/api/v1/doctor-rx/by-doctor';
+  static const monthReport = '/api/v1/doctor-rx/month-report';
+  static const colleagueReport = '/api/v1/doctor-rx/colleague-report';
+  static const colleagues = '/api/v1/user/colleagues';
 
   /// The releases of the app on GitHub, newest first. Each carries the APK
   /// that updates the app. A full URL: not on [baseURL].

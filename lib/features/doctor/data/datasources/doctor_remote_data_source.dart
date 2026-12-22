@@ -19,8 +19,6 @@ abstract class DoctorRemoteDataSource {
 
   Future<List<MonthRx>> getMonthlyRx({required int year, int? doctorId});
 
-  Future<DoctorRxPage> getDoctorsRx(QueryParams params);
-
   Future<void> createDoctor(CreateDoctorParams params);
 
   Future<RxModel> createRx({
@@ -67,7 +65,7 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
         // Oldest first, so one added meanwhile doesn't shift the pages
         'sort': 'created_at',
         'order': 'asc',
-        ..._rxDates(date, date),
+        ...rxDates(date, date),
       });
       entries.addAll(body.rows.map(RxModel.fromJson));
       hasNext = body.hasNext;
@@ -79,7 +77,7 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
   Future<RxPage> getRxHistory(QueryParams params) => _request(() async {
     final body = await _getList(ApiUrls.doctorRx, {
       ...params.toJson(),
-      ..._rxDates(params.from, params.to),
+      ...rxDates(params.from, params.to),
       'sort': 'rx_date',
       'order': 'desc',
     });
@@ -105,25 +103,6 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
             ),
         ];
       });
-
-  @override
-  Future<DoctorRxPage> getDoctorsRx(QueryParams params) => _request(() async {
-    final body = await _getList(ApiUrls.rxByDoctor, {
-      ...params.toJson(),
-      ..._rxDates(params.from, params.to),
-    });
-    return DoctorRxPage(
-      doctors: [
-        for (final row in body.rows)
-          DoctorRx(
-            doctorId: row['doctor_id'] as int,
-            doctorName: (row['doctor'] as Map)['full_name'] as String,
-            quantity: row['quantity'] as int,
-          ),
-      ],
-      hasNext: body.hasNext,
-    );
-  });
 
   // TODO: the API still rejects this for an mio: POST /doctor is limited to a
   // superadmin and requires the area, region, zone and sm fields. It has to
@@ -214,8 +193,9 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
     }
   }
 
-  // The days in Bangladesh; a date alone would be the day in UTC
-  static Map<String, String> _rxDates(DateTime? from, DateTime? to) => {
+  /// The query of a date filter of the Rx endpoints, in the days in
+  /// Bangladesh: a date alone would be the day in UTC.
+  static Map<String, String> rxDates(DateTime? from, DateTime? to) => {
     if (from != null) 'rx_date_from': '${_isoDate(from)}T00:00:00+06:00',
     if (to != null) 'rx_date_to': '${_isoDate(to)}T23:59:59+06:00',
   };

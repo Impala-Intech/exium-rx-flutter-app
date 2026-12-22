@@ -114,7 +114,7 @@ class DoctorListPage extends StatelessWidget {
     // A new doctor goes into the area of the mio who adds it
     final canAddDoctor = context.select(
       (AuthBloc bloc) => switch (bloc.state) {
-        Authenticated(:final user) => user.role == 'mio',
+        Authenticated(:final user) => user.isMio,
         _ => false,
       },
     );

@@ -23,18 +23,30 @@ import 'package:exium_rx_app/features/doctor/domain/repositories/doctor_reposito
 import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_day_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors.dart';
-import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_monthly_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_rx_history.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/set_rx_quantity.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/create_doctor_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_picker_bloc.dart';
-import 'package:exium_rx_app/features/doctor/presentation/bloc/month_doctors_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
 import 'package:exium_rx_app/features/profile/presentation/bloc/edit_profile_bloc.dart';
 import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_bloc.dart';
+import 'package:exium_rx_app/features/report/data/datasources/report_remote_data_source.dart';
+import 'package:exium_rx_app/features/report/data/repositories/report_repository_impl.dart';
+import 'package:exium_rx_app/features/report/domain/repositories/report_repository.dart';
+import 'package:exium_rx_app/features/report/domain/usecases/get_colleagues.dart';
+import 'package:exium_rx_app/features/report/domain/usecases/get_month_report.dart';
+import 'package:exium_rx_app/features/report/presentation/bloc/colleagues_bloc.dart';
+import 'package:exium_rx_app/features/report/presentation/bloc/month_report_bloc.dart';
+import 'package:exium_rx_app/features/rm/data/datasources/rm_remote_data_source.dart';
+import 'package:exium_rx_app/features/rm/data/repositories/rm_repository_impl.dart';
+import 'package:exium_rx_app/features/rm/domain/repositories/rm_repository.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_doctors.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_region_rx.dart';
+import 'package:exium_rx_app/features/rm/presentation/bloc/colleague_doctors_bloc.dart';
+import 'package:exium_rx_app/features/rm/presentation/bloc/region_rx_bloc.dart';
 import 'package:exium_rx_app/features/update/data/datasources/release_remote_data_source.dart';
 import 'package:exium_rx_app/features/update/data/repositories/update_repository_impl.dart';
 import 'package:exium_rx_app/features/update/domain/repositories/update_repository.dart';
@@ -110,7 +122,6 @@ Future<void> init() async {
   sl.registerLazySingleton(() => GetDayRx(sl()));
   sl.registerLazySingleton(() => GetRxHistory(sl()));
   sl.registerLazySingleton(() => GetMonthlyRx(sl()));
-  sl.registerLazySingleton(() => GetDoctorsRx(sl()));
   sl.registerLazySingleton(() => CreateDoctor(sl()));
   sl.registerLazySingleton(() => SetRxQuantity(sl()));
   sl.registerFactory(
@@ -120,10 +131,26 @@ Future<void> init() async {
   sl.registerFactory(() => RxHistoryBloc(sl()));
   sl.registerFactory(() => MonthlyRxBloc(sl()));
   sl.registerFactory(() => DoctorMonthlyRxBloc(sl()));
-  sl.registerFactoryParam<MonthDoctorsBloc, DateTime, void>(
-    (month, _) => MonthDoctorsBloc(sl(), month: month),
-  );
   sl.registerFactory(() => DoctorPickerBloc(sl()));
+
+  // Report
+  sl.registerLazySingleton<ReportRemoteDataSource>(
+    () => ReportRemoteDataSourceImpl(sl()),
+  );
+  sl.registerLazySingleton<ReportRepository>(() => ReportRepositoryImpl(sl()));
+  sl.registerLazySingleton(() => GetColleagues(sl()));
+  sl.registerLazySingleton(() => GetMonthReport(sl()));
+  sl.registerFactory(() => ColleaguesBloc(sl()));
+
+  // Rm
+  sl.registerLazySingleton<RmRemoteDataSource>(
+    () => RmRemoteDataSourceImpl(sl()),
+  );
+  sl.registerLazySingleton<RmRepository>(() => RmRepositoryImpl(sl()));
+  sl.registerLazySingleton(() => GetRegionRx(sl()));
+  sl.registerFactory(() => RegionRxBloc(sl()));
+  sl.registerLazySingleton(() => GetColleagueDoctors(sl()));
+  sl.registerFactory(() => ColleagueDoctorsBloc(sl()));
 
   // Update
   final packageInfo = await PackageInfo.fromPlatform();
@@ -171,8 +198,16 @@ Future<void> init() async {
       createRxHistoryBloc: () => sl<RxHistoryBloc>(),
       createMonthlyRxBloc: () => sl<MonthlyRxBloc>(),
       createDoctorMonthlyRxBloc: () => sl<DoctorMonthlyRxBloc>(),
-      createMonthDoctorsBloc: (month) => sl<MonthDoctorsBloc>(param1: month),
+      createMonthReportBloc: (month, {required requiresColleague}) =>
+          MonthReportBloc(
+            sl(),
+            month: month,
+            requiresColleague: requiresColleague,
+          ),
       createDoctorPickerBloc: () => sl<DoctorPickerBloc>(),
+      createRegionRxBloc: () => sl<RegionRxBloc>(),
+      createColleagueDoctorsBloc: () => sl<ColleagueDoctorsBloc>(),
+      createColleaguesBloc: () => sl<ColleaguesBloc>(),
     ),
   );
 }

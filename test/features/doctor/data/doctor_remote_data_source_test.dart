@@ -191,50 +191,6 @@ void main() {
     ]);
   });
 
-  test('reads the total of each doctor', () async {
-    final source = sourceWith(
-      (_) => (
-        200,
-        {
-          'data': [
-            {
-              'doctor_id': 7,
-              'quantity': 40,
-              'doctor': {'full_name': 'Test Doctor'},
-            },
-          ],
-          'pagination': {'has_next': true},
-        },
-      ),
-    );
-
-    final page = await source.getDoctorsRx(
-      QueryParams(
-        page: 1,
-        size: 20,
-        from: DateTime(2026, 3),
-        to: DateTime(2026, 3, 31),
-      ),
-    );
-
-    expect(
-      page,
-      const DoctorRxPage(
-        doctors: [
-          DoctorRx(doctorId: 7, doctorName: 'Test Doctor', quantity: 40),
-        ],
-        hasNext: true,
-      ),
-    );
-    expect(adapter.requests.single.path, '/api/v1/doctor-rx/by-doctor');
-    expect(adapter.requests.single.uri.queryParameters, {
-      'page': '1',
-      'size': '20',
-      'rx_date_from': '2026-03-01T00:00:00+06:00',
-      'rx_date_to': '2026-03-31T23:59:59+06:00',
-    });
-  });
-
   test('sends only the date of a new prescription', () async {
     final source = sourceWith(
       (_) => (

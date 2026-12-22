@@ -23,10 +23,6 @@ abstract class DoctorRepository {
     int? doctorId,
   });
 
-  /// The total of each doctor with a prescription in the given dates, highest
-  /// first.
-  Future<Either<Failure, DoctorRxPage>> getDoctorsRx(QueryParams params);
-
   Future<Either<Failure, Unit>> createDoctor(CreateDoctorParams params);
 
   Future<Either<Failure, RxEntity>> createRx({

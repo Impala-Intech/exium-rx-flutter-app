@@ -7,8 +7,6 @@ import 'package:material_ui/material_ui.dart';
 class RxHistoryFilters extends StatelessWidget {
   const RxHistoryFilters({super.key});
 
-  static final _firstDate = DateTime(2020);
-
   void _apply(BuildContext context, RxHistoryFilter filter) {
     final bloc = context.read<RxHistoryBloc>();
     if (filter != bloc.state.filter) {
@@ -18,26 +16,9 @@ class RxHistoryFilters extends StatelessWidget {
 
   Future<void> _pickDates(BuildContext context) async {
     final filter = context.read<RxHistoryBloc>().state.filter;
-    final (from, to) = (filter.from, filter.to);
-    final dates = await showDateRangePicker(
-      context: context,
-      firstDate: _firstDate,
-      lastDate: DateTime.now(),
-      initialDateRange: from != null && to != null
-          ? DateTimeRange(start: from, end: to)
-          : null,
-      helpText: 'Select dates',
-      saveText: 'Apply',
-    );
+    final dates = await pickRxDates(context, from: filter.from, to: filter.to);
     if (dates == null || !context.mounted) return;
     _apply(context, filter.withDates(dates.start, dates.end));
-  }
-
-  static String? _datesLabel(BuildContext context, RxHistoryFilter filter) {
-    final (from, to) = (filter.from, filter.to);
-    if (from == null || to == null) return null;
-    final format = MaterialLocalizations.of(context).formatShortDate;
-    return from == to ? format(from) : '${format(from)} – ${format(to)}';
   }
 
   @override
@@ -49,7 +30,7 @@ class RxHistoryFilters extends StatelessWidget {
       child: FilterButton(
         icon: Icons.calendar_today_outlined,
         placeholder: 'All dates',
-        value: _datesLabel(context, filter),
+        value: rxDatesLabel(context, filter.from, filter.to),
         clearTooltip: 'Show all dates',
         onPressed: () => _pickDates(context),
         onCleared: () => _apply(context, filter.withDates(null, null)),

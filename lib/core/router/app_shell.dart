@@ -1,33 +1,41 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/core/widgets/glass.dart';
-import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/update/presentation/bloc/update_bloc.dart';
 import 'package:exium_rx_app/features/update/presentation/widgets/update_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The floating tabs at the bottom of the main pages. Needs a
-/// [MonthlyRxBloc] and a [DoctorMonthlyRxBloc] above it.
+/// The floating tabs at the bottom of the main pages of a role. The first tab
+/// is the home.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.navigationShell});
+  const AppShell({
+    super.key,
+    required this.navigationShell,
+    required this.destinations,
+    this.onTabOpened,
+  });
 
   final StatefulNavigationShell navigationShell;
+
+  /// One for each branch, in the same order.
+  final List<NavigationDestination> destinations;
+
+  /// Called with the index of a tab each time it is opened, and with the
+  /// first one shown.
+  final void Function(BuildContext context, int index)? onTabOpened;
 
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> {
-  // The order of the branches in AppRouter
   static const _homeIndex = 0;
-  static const _historyIndex = 1;
-  static const _doctorHistoryIndex = 2;
 
   @override
   void initState() {
     super.initState();
-    _loadHistoryWhenOpened(null);
+    _notifyOpened(null);
     // Once a run of the app, after logging in
     context.read<UpdateBloc>().add(const UpdateLaunchCheckRequested());
   }
@@ -35,19 +43,12 @@ class _AppShellState extends State<AppShell> {
   @override
   void didUpdateWidget(AppShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _loadHistoryWhenOpened(oldWidget.navigationShell.currentIndex);
+    _notifyOpened(oldWidget.navigationShell.currentIndex);
   }
 
-  // Every time, because entries are added on another tab. Keeps the doctor.
-  void _loadHistoryWhenOpened(int? previousIndex) {
+  void _notifyOpened(int? previousIndex) {
     final index = widget.navigationShell.currentIndex;
-    if (index == previousIndex) return;
-    if (index == _historyIndex) {
-      context.read<MonthlyRxBloc>().add(const MonthlyRxRequested());
-    } else if (index == _doctorHistoryIndex) {
-      final bloc = context.read<DoctorMonthlyRxBloc>();
-      if (bloc.state.doctor != null) bloc.add(const MonthlyRxRequested());
-    }
+    if (index != previousIndex) widget.onTabOpened?.call(context, index);
   }
 
   @override
@@ -76,23 +77,7 @@ class _AppShellState extends State<AppShell> {
             child: NavigationBar(
               selectedIndex: shell.currentIndex,
               onDestinationSelected: shell.goBranch,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Home',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.calendar_month_outlined),
-                  selectedIcon: Icon(Icons.calendar_month_rounded),
-                  label: 'History',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.receipt_long_outlined),
-                  selectedIcon: Icon(Icons.receipt_long_rounded),
-                  label: 'Doctor history',
-                ),
-              ],
+              destinations: widget.destinations,
             ),
           ),
         ),
