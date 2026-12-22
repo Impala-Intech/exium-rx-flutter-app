@@ -3,16 +3,21 @@ import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DoctorDetails extends StatelessWidget {
-  const DoctorDetails({super.key, required this.doctor});
+  const DoctorDetails({
+    super.key,
+    required this.doctor,
+    required this.onOpenRxHistory,
+  });
 
   final DoctorEntity doctor;
+  final VoidCallback onOpenRxHistory;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final details = {
       'Master ID': doctor.masterId,
-      'Child ID': doctor.childId,
+      'Chamber ID': doctor.childId,
       'Degrees': doctor.degrees,
       'Speciality': doctor.speciality,
       'Chamber': doctor.chamber,
@@ -44,6 +49,12 @@ class DoctorDetails extends StatelessWidget {
                 ],
               ),
             ),
+        const SizedBox(height: AppSpacing.md),
+        OutlinedButton.icon(
+          onPressed: onOpenRxHistory,
+          icon: const Icon(Icons.receipt_long_outlined, size: 20),
+          label: const Text('Rx history'),
+        ),
       ],
     );
   }

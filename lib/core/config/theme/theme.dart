@@ -169,7 +169,8 @@ class MaterialTheme {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: colorScheme.surfaceContainer,
+      // See-through, so it also fits on glass
+      fillColor: colorScheme.onSurface.withValues(alpha: 0.05),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm + AppSpacing.xs,
@@ -199,9 +200,10 @@ class MaterialTheme {
     ),
     cardTheme: CardThemeData(
       elevation: 0,
+      // See-through, for the glass on the page gradient
       color: colorScheme.brightness == Brightness.dark
-          ? AppColors.darkCard
-          : AppColors.card,
+          ? AppColors.darkCard.withValues(alpha: 0.6)
+          : AppColors.card.withValues(alpha: 0.6),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(color: colorScheme.outlineVariant),

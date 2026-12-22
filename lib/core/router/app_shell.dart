@@ -1,10 +1,12 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
-import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
+import 'package:exium_rx_app/core/widgets/glass.dart';
+import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The floating tabs at the bottom of the main pages. Needs a [RxHistoryBloc] above it.
+/// The floating tabs at the bottom of the main pages. Needs a
+/// [MonthlyRxBloc] and a [DoctorMonthlyRxBloc] above it.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -18,6 +20,7 @@ class _AppShellState extends State<AppShell> {
   // The order of the branches in AppRouter
   static const _homeIndex = 0;
   static const _historyIndex = 1;
+  static const _doctorHistoryIndex = 2;
 
   @override
   void initState() {
@@ -31,11 +34,15 @@ class _AppShellState extends State<AppShell> {
     _loadHistoryWhenOpened(oldWidget.navigationShell.currentIndex);
   }
 
-  // Every time, because entries are added on another tab
+  // Every time, because entries are added on another tab. Keeps the doctor.
   void _loadHistoryWhenOpened(int? previousIndex) {
     final index = widget.navigationShell.currentIndex;
-    if (index == _historyIndex && index != previousIndex) {
-      context.read<RxHistoryBloc>().add(const RxHistoryRequested());
+    if (index == previousIndex) return;
+    if (index == _historyIndex) {
+      context.read<MonthlyRxBloc>().add(const MonthlyRxRequested());
+    } else if (index == _doctorHistoryIndex) {
+      final bloc = context.read<DoctorMonthlyRxBloc>();
+      if (bloc.state.doctor != null) bloc.add(const MonthlyRxRequested());
     }
   }
 
@@ -64,9 +71,14 @@ class _AppShellState extends State<AppShell> {
                 label: 'Home',
               ),
               NavigationDestination(
+                icon: Icon(Icons.calendar_month_outlined),
+                selectedIcon: Icon(Icons.calendar_month_rounded),
+                label: 'History',
+              ),
+              NavigationDestination(
                 icon: Icon(Icons.receipt_long_outlined),
                 selectedIcon: Icon(Icons.receipt_long_rounded),
-                label: 'Rx history',
+                label: 'Doctor history',
               ),
               NavigationDestination(
                 icon: Icon(Icons.person_outline_rounded),
@@ -81,7 +93,7 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// A rounded bar with a shadow, clear of the edges of the screen.
+/// A rounded bar of glass, clear of the edges of the screen.
 class _FloatingBar extends StatelessWidget {
   const _FloatingBar({required this.child});
 
@@ -107,19 +119,7 @@ class _FloatingBar extends StatelessWidget {
         heightFactor: 1,
         child: Container(
           constraints: const BoxConstraints(maxWidth: 480),
-          decoration: BoxDecoration(
-            color: theme.cardTheme.color,
-            borderRadius: _radius,
-            border: Border.all(color: colors.outlineVariant),
-            boxShadow: [
-              BoxShadow(
-                color: colors.shadow.withValues(alpha: 0.12),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: ClipRRect(
+          child: Glass(
             borderRadius: _radius,
             child: NavigationBarTheme(
               data: NavigationBarThemeData(
@@ -142,10 +142,14 @@ class _FloatingBar extends StatelessWidget {
                         ? colors.onSurface
                         : colors.onSurfaceVariant,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    // So "Doctor history" fits on one line on a small phone
+                    fontSize: 11,
+                    letterSpacing: 0,
                   );
                 }),
               ),
-              child: child,
+              // Larger labels would not fit next to each other
+              child: MediaQuery.withNoTextScaling(child: child),
             ),
           ),
         ),

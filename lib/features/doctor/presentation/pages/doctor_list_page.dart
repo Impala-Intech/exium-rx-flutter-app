@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
+import 'package:exium_rx_app/core/router/router.dart';
 import 'package:exium_rx_app/core/widgets/exium_logo.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
@@ -15,7 +17,9 @@ import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_sheet.d
 import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_table.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/list_status.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_summary.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/table_layout.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The home tab: the doctors with their prescription quantity, like the web's
@@ -49,6 +53,24 @@ class DoctorListPage extends StatelessWidget {
     context.read<DoctorListBloc>().add(const DoctorListRequested());
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Doctor saved')));
+  }
+
+  Future<void> _openDoctor(BuildContext context, DoctorEntity doctor) async {
+    final openRxHistory = await showDoctorSheet<bool>(
+      context,
+      title: doctor.fullName,
+      child: Builder(
+        builder: (context) => DoctorDetails(
+          doctor: doctor,
+          onOpenRxHistory: () => Navigator.pop(context, true),
+        ),
+      ),
+    );
+    if (openRxHistory != true || !context.mounted) return;
+
+    // Its undo is for this page
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    unawaited(context.push(AppRoutes.doctorRxHistory(doctor), extra: doctor));
   }
 
   void _addEntry(BuildContext context, DoctorEntity doctor, int added) {
@@ -88,7 +110,6 @@ class DoctorListPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final state = context.watch<DoctorListBloc>().state;
     // A new doctor goes into the area of the mio who adds it
     final canAddDoctor = context.select(
@@ -116,79 +137,22 @@ class DoctorListPage extends StatelessWidget {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.sm,
-                      AppSpacing.sm,
-                      AppSpacing.sm,
-                      // Clear of the floating tabs
-                      AppSpacing.sm + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    sliver: DecoratedSliver(
-                      decoration: BoxDecoration(
-                        // The same as the cards on the other pages
-                        color: Theme.of(context).cardTheme.color,
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
-                        border: Border.all(
-                          color: colors.outlineVariant.withValues(
-                            alpha: colors.outlineVariant.a * 0.6,
-                          ),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colors.shadow.withValues(alpha: 0.08),
-                            blurRadius: 32,
-                            offset: const Offset(0, 12),
-                          ),
-                          BoxShadow(
-                            color: colors.shadow.withValues(alpha: 0.04),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
+                  SliverTableCard(
+                    heading: _Heading(
+                      summary: RxSummary(
+                        day: state.day,
+                        quantity: state.totalQuantity,
+                        doctors: state.doctorsWithRx,
                       ),
-                      sliver: SliverPadding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        sliver: SliverMainAxisGroup(
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: _Heading(
-                                summary: RxSummary(
-                                  day: state.day,
-                                  quantity: state.totalQuantity,
-                                  doctors: state.doctorsWithRx,
-                                ),
-                                onAddDoctor: canAddDoctor
-                                    ? () => _addDoctor(context)
-                                    : null,
-                              ),
-                            ),
-                            DecoratedSliver(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.sm,
-                                ),
-                                border: Border.all(
-                                  color: colors.outlineVariant,
-                                ),
-                              ),
-                              sliver: SliverMainAxisGroup(
-                                slivers: [
-                                  SliverToBoxAdapter(
-                                    child: DoctorTableHeader(
-                                      day: state.day,
-                                      onDayChanged: (day) =>
-                                          _changeDay(context, day),
-                                    ),
-                                  ),
-                                  _rows(context, state),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      onAddDoctor: canAddDoctor
+                          ? () => _addDoctor(context)
+                          : null,
                     ),
+                    header: DoctorTableHeader(
+                      day: state.day,
+                      onDayChanged: (day) => _changeDay(context, day),
+                    ),
+                    rows: _rows(context, state),
                   ),
                 ],
               ),
@@ -247,11 +211,7 @@ class DoctorListPage extends StatelessWidget {
           day: state.day,
           quantity: state.quantityOf(doctor.id),
           isSaving: state.drafts.containsKey(doctor.id),
-          onOpen: () => showDoctorSheet<void>(
-            context,
-            title: doctor.fullName,
-            child: DoctorDetails(doctor: doctor),
-          ),
+          onOpen: () => _openDoctor(context, doctor),
           onEntryAdded: (added) => _addEntry(context, doctor, added),
         );
       },
@@ -269,43 +229,38 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Exium Rx Generation', style: theme.textTheme.titleLarge),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Overview of listed doctors with Rx Entries',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onSurfaceVariant,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const PageHeading(
+          title: 'Exium Rx Generation',
+          subtitle: 'Overview of listed doctors with Rx Entries',
+        ),
+        const SizedBox(height: AppSpacing.md),
+        summary,
+        const SizedBox(height: AppSpacing.md),
+        DoctorSearchField(
+          onSearched: (search) =>
+              context.read<DoctorListBloc>().add(DoctorListSearched(search)),
+        ),
+        if (onAddDoctor != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            onPressed: onAddDoctor,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.onSurface,
+              backgroundColor: colors.surface.withValues(alpha: 0.4),
+              minimumSize: const Size(double.infinity, 44),
+              shape: const StadiumBorder(),
+              side: BorderSide(color: colors.secondary),
             ),
+            icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+            label: const Text('Doctor'),
           ),
-          const SizedBox(height: AppSpacing.md),
-          summary,
-          const SizedBox(height: AppSpacing.md),
-          const DoctorSearchField(),
-          if (onAddDoctor != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            OutlinedButton.icon(
-              onPressed: onAddDoctor,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.onSurface,
-                backgroundColor: colors.surface,
-                minimumSize: const Size(double.infinity, 44),
-                shape: const StadiumBorder(),
-                side: BorderSide(color: colors.secondary),
-              ),
-              icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-              label: const Text('Doctor'),
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }

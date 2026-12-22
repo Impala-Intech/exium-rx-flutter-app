@@ -71,7 +71,7 @@ class _Count extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
         decoration: BoxDecoration(
-          color: background,
+          color: background.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
         child: Column(

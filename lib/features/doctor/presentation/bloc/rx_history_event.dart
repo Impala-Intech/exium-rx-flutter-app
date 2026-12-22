@@ -9,7 +9,13 @@ sealed class RxHistoryEvent extends Equatable {
 
 /// Loads the first page again.
 class RxHistoryRequested extends RxHistoryEvent {
-  const RxHistoryRequested();
+  const RxHistoryRequested({this.filter});
+
+  /// Null keeps the current filter.
+  final RxHistoryFilter? filter;
+
+  @override
+  List<Object?> get props => [filter];
 }
 
 class RxHistoryNextPageRequested extends RxHistoryEvent {

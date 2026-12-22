@@ -1,15 +1,20 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
-import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_brief.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/list_status.dart';
-import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_tile.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_history_filters.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_table.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/table_layout.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The prescriptions of the user's doctors, newest first. Needs a
-/// [RxHistoryBloc] above it.
+/// The prescriptions of one doctor, newest first.
+/// Needs a [RxHistoryBloc] above it.
 class RxHistoryPage extends StatelessWidget {
-  const RxHistoryPage({super.key});
+  const RxHistoryPage({super.key, required this.doctorName});
+
+  /// Null when the page is opened by an address without it.
+  final String? doctorName;
 
   Future<void> _refresh(BuildContext context) async {
     final bloc = context.read<RxHistoryBloc>()..add(const RxHistoryRequested());
@@ -22,36 +27,31 @@ class RxHistoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<RxHistoryBloc>().state;
+    final doctor = state.filter.doctor;
 
-    return GradientScaffold(
-      appBar: AppBar(title: const Text('Rx history')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: RefreshIndicator(
-            onRefresh: () => _refresh(context),
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    // Clear of the floating tabs
-                    AppSpacing.sm + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  sliver: _entries(context, state),
-                ),
-              ],
-            ),
+    return TablePage(
+      onRefresh: () => _refresh(context),
+      heading: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeading(
+            title: doctorName ?? 'Rx History',
+            subtitle: 'Rx entries of this doctor',
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+          const RxHistoryFilters(),
+          if (doctor != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            DoctorBrief(doctor: doctor),
+          ],
+        ],
       ),
+      header: const RxTableHeader(),
+      rows: _rows(context, state),
     );
   }
 
-  Widget _entries(BuildContext context, RxHistoryState state) {
+  Widget _rows(BuildContext context, RxHistoryState state) {
     final bloc = context.read<RxHistoryBloc>();
     final entries = state.entries;
     if (state.status == RxHistoryStatus.failed) {
@@ -66,8 +66,10 @@ class RxHistoryPage extends StatelessWidget {
       return SliverToBoxAdapter(
         child: state.status == RxHistoryStatus.loading
             ? const ListLoading()
-            : const ListMessage(
-                'There are no Rx entries yet. Add one from the Home tab.',
+            : ListMessage(
+                state.filter.from == null
+                    ? 'There are no Rx entries for this doctor yet'
+                    : 'No Rx entries match the filters',
               ),
       );
     }
@@ -77,7 +79,9 @@ class RxHistoryPage extends StatelessWidget {
     return SliverList.builder(
       itemCount: entries.length + (hasFooter ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index < entries.length) return RxTile(rx: entries[index]);
+        if (index < entries.length) {
+          return RxTableRow(number: index + 1, rx: entries[index]);
+        }
         return state.nextPageFailed
             ? ListFailed(
                 message: "Couldn't load more entries",

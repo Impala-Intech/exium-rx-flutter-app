@@ -4,6 +4,7 @@ import 'package:exium_rx_app/core/config/theme/theme_cubit.dart';
 import 'package:exium_rx_app/core/router/router.dart';
 import 'package:exium_rx_app/core/widgets/brand_panel.dart';
 import 'package:exium_rx_app/core/widgets/exium_logo.dart';
+import 'package:exium_rx_app/core/widgets/glass.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/features/auth/domain/entity/user_entity.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
@@ -147,9 +148,8 @@ class _AccountCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    return Glass(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Column(
         children: [
           SwitchListTile(

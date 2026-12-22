@@ -1,54 +1,11 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_day.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/table_layout.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The columns shared by the header and the rows.
-class _TableRow extends StatelessWidget {
-  const _TableRow({
-    required this.number,
-    required this.name,
-    required this.entry,
-  });
-
-  final Widget number;
-  final Widget name;
-  final Widget entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final line = BorderSide(
-      color: Theme.of(context).colorScheme.outlineVariant,
-    );
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(width: 36, child: Center(child: number)),
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border(left: line, right: line),
-              ),
-              padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-              alignment: Alignment.centerLeft,
-              child: name,
-            ),
-          ),
-          SizedBox(
-            width: 136,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Center(child: entry),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+const _entryWidth = 136.0;
 
 class DoctorTableHeader extends StatelessWidget {
   const DoctorTableHeader({
@@ -68,40 +25,42 @@ class DoctorTableHeader extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
 
-    return _TableRow(
+    return TableCells(
       number: Text('#', style: style),
-      name: Text('Doctor Name', style: style),
-      entry: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: colors.primary),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<RxDay>(
-            value: day,
-            isExpanded: true,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            padding: const EdgeInsets.only(
-              left: AppSpacing.sm + AppSpacing.xs,
-              right: AppSpacing.xs,
+      main: Text('Doctor Name', style: style),
+      others: [
+        (
+          width: _entryWidth,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: colors.primary),
             ),
-            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurface,
-              fontWeight: FontWeight.w500,
-            ),
-            items: [
-              for (final day in RxDay.values)
-                DropdownMenuItem(
-                  value: day,
-                  child: _DayLabel(day),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<RxDay>(
+                value: day,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.sm + AppSpacing.xs,
+                  right: AppSpacing.xs,
                 ),
-            ],
-            onChanged: (day) => onDayChanged(day!),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
+                items: [
+                  for (final day in RxDay.values)
+                    DropdownMenuItem(value: day, child: _DayLabel(day)),
+                ],
+                onChanged: (day) => onDayChanged(day!),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -114,7 +73,8 @@ class _DayLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = MaterialLocalizations.of(context).formatShortMonthDay(day.date);
+    final date = MaterialLocalizations.of(context)
+        .formatShortMonthDay(day.date);
 
     // The dropdown has a fixed height, also with large text
     return FittedBox(
@@ -198,12 +158,12 @@ class _DoctorTableRowState extends State<DoctorTableRow>
       ),
       child: Column(
         children: [
-          _TableRow(
+          TableCells(
             number: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text('${widget.number}', style: text.bodyMedium),
             ),
-            name: Semantics(
+            main: Semantics(
               button: true,
               child: InkWell(
                 onTap: widget.onOpen,
@@ -234,61 +194,69 @@ class _DoctorTableRowState extends State<DoctorTableRow>
                 ),
               ),
             ),
-            entry: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+            others: [
+              (
+                width: _entryWidth,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Flexible(
-                      child: Text(
-                        '${quantity ?? '…'} Qty.',
-                        style: text.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: quantity == null || quantity == 0
-                              ? colors.onSurfaceVariant
-                              : colors.onSurface,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${quantity ?? '…'} Qty.',
+                            style: text.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: quantity == null || quantity == 0
+                                  ? colors.onSurfaceVariant
+                                  : colors.onSurface,
+                            ),
+                          ),
                         ),
+                        if (widget.isSaving) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Icon(
+                            Icons.sync_rounded,
+                            size: 14,
+                            color: colors.onSurfaceVariant,
+                            semanticLabel: 'Saving',
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Tooltip(
+                      message: 'Add entry for ${doctor.fullName}',
+                      child: FilledButton.icon(
+                        onPressed: quantity == null || _isEntering
+                            ? null
+                            : () {
+                                // It could cover the new line
+                                ScaffoldMessenger.of(context)
+                                    .hideCurrentSnackBar();
+                                _setEntering(true);
+                              },
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm + AppSpacing.xs,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.add_circle_outline_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('Entry', maxLines: 1),
                       ),
                     ),
-                    if (widget.isSaving) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      Icon(
-                        Icons.sync_rounded,
-                        size: 14,
-                        color: colors.onSurfaceVariant,
-                        semanticLabel: 'Saving',
-                      ),
-                    ],
                   ],
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Tooltip(
-                  message: 'Add entry for ${doctor.fullName}',
-                  child: FilledButton.icon(
-                    onPressed: quantity == null || _isEntering
-                        ? null
-                        : () {
-                            // It could cover the new line
-                            ScaffoldMessenger.of(context)
-                                .hideCurrentSnackBar();
-                            _setEntering(true);
-                          },
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm + AppSpacing.xs,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                    ),
-                    icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                    label: const Text('Entry', maxLines: 1),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           if (_isEntering)
             _EntryLine(

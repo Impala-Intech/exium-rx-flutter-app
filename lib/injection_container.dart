@@ -19,10 +19,15 @@ import 'package:exium_rx_app/features/doctor/domain/repositories/doctor_reposito
 import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_day_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors_rx.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/get_monthly_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_rx_history.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/set_rx_quantity.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/create_doctor_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
+import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_picker_bloc.dart';
+import 'package:exium_rx_app/features/doctor/presentation/bloc/month_doctors_bloc.dart';
+import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
@@ -77,6 +82,8 @@ Future<void> init() async {
   sl.registerLazySingleton(() => GetDoctors(sl()));
   sl.registerLazySingleton(() => GetDayRx(sl()));
   sl.registerLazySingleton(() => GetRxHistory(sl()));
+  sl.registerLazySingleton(() => GetMonthlyRx(sl()));
+  sl.registerLazySingleton(() => GetDoctorsRx(sl()));
   sl.registerLazySingleton(() => CreateDoctor(sl()));
   sl.registerLazySingleton(() => SetRxQuantity(sl()));
   sl.registerFactory(
@@ -84,6 +91,12 @@ Future<void> init() async {
   );
   sl.registerFactory(() => CreateDoctorBloc(sl()));
   sl.registerFactory(() => RxHistoryBloc(sl()));
+  sl.registerFactory(() => MonthlyRxBloc(sl()));
+  sl.registerFactory(() => DoctorMonthlyRxBloc(sl()));
+  sl.registerFactoryParam<MonthDoctorsBloc, DateTime, void>(
+    (month, _) => MonthDoctorsBloc(sl(), month: month),
+  );
+  sl.registerFactory(() => DoctorPickerBloc(sl()));
 
   // Router
   sl.registerLazySingleton(
@@ -93,6 +106,10 @@ Future<void> init() async {
       createDoctorListBloc: () => sl<DoctorListBloc>(),
       createDoctorBloc: () => sl<CreateDoctorBloc>(),
       createRxHistoryBloc: () => sl<RxHistoryBloc>(),
+      createMonthlyRxBloc: () => sl<MonthlyRxBloc>(),
+      createDoctorMonthlyRxBloc: () => sl<DoctorMonthlyRxBloc>(),
+      createMonthDoctorsBloc: (month) => sl<MonthDoctorsBloc>(param1: month),
+      createDoctorPickerBloc: () => sl<DoctorPickerBloc>(),
     ),
   );
 }

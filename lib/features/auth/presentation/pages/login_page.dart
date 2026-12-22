@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/core/widgets/brand_panel.dart';
 import 'package:exium_rx_app/core/widgets/exium_logo.dart';
+import 'package:exium_rx_app/core/widgets/glass.dart';
+import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/widgets/login_form.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +15,7 @@ class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
 
   static const _sheetRadius = Radius.circular(32);
+  static const _behindSheet = 96.0;
 
   @override
   Widget build(BuildContext context) {
@@ -25,14 +28,14 @@ class LoginPage extends StatelessWidget {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: Scaffold(
+      child: GradientScaffold(
         body: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
             child: Stack(
               children: [
                 SizedBox(
-                  // Runs on behind the sheet's rounded corners
-                  height: panelHeight + _sheetRadius.y,
+                  // Runs on behind the glass of the sheet
+                  height: panelHeight + _behindSheet,
                   width: double.infinity,
                   child: BrandPanel(
                     flameHeight: panelHeight * 1.35,
@@ -41,7 +44,7 @@ class LoginPage extends StatelessWidget {
                         AppSpacing.lg,
                         safeArea.top,
                         AppSpacing.xxl * 2,
-                        _sheetRadius.y + AppSpacing.lg,
+                        _behindSheet + AppSpacing.lg,
                       ),
                       child: Align(
                         alignment: Alignment.bottomLeft,
@@ -57,40 +60,44 @@ class LoginPage extends StatelessWidget {
                     ),
                   ),
                 ),
-                Container(
-                  margin: EdgeInsets.only(top: panelHeight),
-                  constraints: BoxConstraints(
-                    minHeight: math.max(0, constraints.maxHeight - panelHeight),
-                  ),
-                  width: double.infinity,
-                  alignment: Alignment.topCenter,
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.xl,
-                    AppSpacing.lg,
-                    AppSpacing.lg + safeArea.bottom,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
+                Padding(
+                  padding: EdgeInsets.only(top: panelHeight),
+                  child: Glass(
                     borderRadius: const BorderRadius.vertical(
                       top: _sheetRadius,
                     ),
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Center(child: ExiumLogo(width: 230)),
-                        const SizedBox(height: AppSpacing.xl),
-                        Text(
-                          'Log in to continue',
-                          style: theme.textTheme.titleLarge,
+                    child: Container(
+                      constraints: BoxConstraints(
+                        minHeight: math.max(
+                          0,
+                          constraints.maxHeight - panelHeight,
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        const _LoginMessage(),
-                        const LoginForm(),
-                      ],
+                      ),
+                      width: double.infinity,
+                      alignment: Alignment.topCenter,
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.xl,
+                        AppSpacing.lg,
+                        AppSpacing.lg + safeArea.bottom,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Center(child: ExiumLogo(width: 230)),
+                            const SizedBox(height: AppSpacing.xl),
+                            Text(
+                              'Log in to continue',
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            const _LoginMessage(),
+                            const LoginForm(),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

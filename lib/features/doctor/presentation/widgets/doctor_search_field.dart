@@ -1,10 +1,11 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
-import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DoctorSearchField extends StatefulWidget {
-  const DoctorSearchField({super.key});
+  const DoctorSearchField({super.key, required this.onSearched});
+
+  /// Called with an empty text when the field is cleared.
+  final ValueChanged<String> onSearched;
 
   @override
   State<DoctorSearchField> createState() => _DoctorSearchFieldState();
@@ -21,7 +22,7 @@ class _DoctorSearchFieldState extends State<DoctorSearchField> {
 
   void _search() {
     FocusScope.of(context).unfocus();
-    context.read<DoctorListBloc>().add(DoctorListSearched(_controller.text));
+    widget.onSearched(_controller.text);
   }
 
   @override
@@ -41,12 +42,10 @@ class _DoctorSearchFieldState extends State<DoctorSearchField> {
       onSubmitted: (_) => _search(),
       // Clearing the field shows all doctors again
       onChanged: (value) {
-        if (value.isEmpty) {
-          context.read<DoctorListBloc>().add(const DoctorListSearched(''));
-        }
+        if (value.isEmpty) widget.onSearched('');
       },
       decoration: InputDecoration(
-        hintText: 'Search by name, master ID, child ID',
+        hintText: 'Search by name, master ID, chamber ID',
         hintMaxLines: 1,
         enabledBorder: border,
         focusedBorder: border.copyWith(

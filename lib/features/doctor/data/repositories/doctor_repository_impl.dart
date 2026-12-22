@@ -5,6 +5,7 @@ import 'package:exium_rx_app/core/usecases/usecase.dart';
 import 'package:exium_rx_app/features/doctor/data/datasources/doctor_remote_data_source.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_totals.dart';
 import 'package:exium_rx_app/features/doctor/domain/repositories/doctor_repository.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart';
 
@@ -24,6 +25,16 @@ class DoctorRepositoryImpl implements DoctorRepository {
   @override
   Future<Either<Failure, RxPage>> getRxHistory(QueryParams params) =>
       guard(() => _remote.getRxHistory(params));
+
+  @override
+  Future<Either<Failure, List<MonthRx>>> getMonthlyRx({
+    required int year,
+    int? doctorId,
+  }) => guard(() => _remote.getMonthlyRx(year: year, doctorId: doctorId));
+
+  @override
+  Future<Either<Failure, DoctorRxPage>> getDoctorsRx(QueryParams params) =>
+      guard(() => _remote.getDoctorsRx(params));
 
   @override
   Future<Either<Failure, Unit>> createDoctor(CreateDoctorParams params) =>

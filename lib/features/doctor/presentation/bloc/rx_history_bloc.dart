@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:exium_rx_app/core/usecases/usecase.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_rx_history.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,11 +29,15 @@ class RxHistoryBloc extends Bloc<RxHistoryEvent, RxHistoryState> {
   ) async {
     final request = ++_request;
     _isLoadingNextPage = false;
-    emit(state.copyWith(status: RxHistoryStatus.loading));
-
-    final result = await _getRxHistory(
-      const QueryParams(page: 1, size: _pageSize),
+    final filter = event.filter ?? state.filter;
+    emit(
+      filter == state.filter
+          ? state.copyWith(status: RxHistoryStatus.loading)
+          // Without the entries, because they are for the other filter
+          : RxHistoryState(filter: filter),
     );
+
+    final result = await _getRxHistory(_params(1));
     if (request != _request) return;
     emit(
       result.fold(
@@ -42,12 +47,21 @@ class RxHistoryBloc extends Bloc<RxHistoryEvent, RxHistoryState> {
         ),
         (page) => RxHistoryState(
           status: RxHistoryStatus.loaded,
+          filter: filter,
           entries: page.entries,
           hasNext: page.hasNext,
         ),
       ),
     );
   }
+
+  QueryParams _params(int page) => QueryParams(
+    page: page,
+    size: _pageSize,
+    doctorId: state.filter.doctorId,
+    from: state.filter.from,
+    to: state.filter.to,
+  );
 
   Future<void> _onNextPageRequested(
     RxHistoryNextPageRequested event,
@@ -63,9 +77,7 @@ class RxHistoryBloc extends Bloc<RxHistoryEvent, RxHistoryState> {
     _isLoadingNextPage = true;
     emit(state.copyWith(nextPageFailed: false));
 
-    final result = await _getRxHistory(
-      QueryParams(page: page, size: _pageSize),
-    );
+    final result = await _getRxHistory(_params(page));
     if (request != _request) return;
     _isLoadingNextPage = false;
     emit(

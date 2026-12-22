@@ -7,6 +7,7 @@ import 'package:exium_rx_app/features/doctor/data/models/doctor_model.dart';
 import 'package:exium_rx_app/features/doctor/data/models/rx_model.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_totals.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart';
 
 abstract class DoctorRemoteDataSource {
@@ -15,6 +16,10 @@ abstract class DoctorRemoteDataSource {
   Future<List<RxModel>> getDayRx(DateTime date);
 
   Future<RxPage> getRxHistory(QueryParams params);
+
+  Future<List<MonthRx>> getMonthlyRx({required int year, int? doctorId});
+
+  Future<DoctorRxPage> getDoctorsRx(QueryParams params);
 
   Future<void> createDoctor(CreateDoctorParams params);
 
@@ -52,7 +57,6 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
 
   @override
   Future<List<RxModel>> getDayRx(DateTime date) => _request(() async {
-    final day = _isoDate(date);
     final entries = <RxModel>[];
 
     var hasNext = true;
@@ -63,9 +67,7 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
         // Oldest first, so one added meanwhile doesn't shift the pages
         'sort': 'created_at',
         'order': 'asc',
-        // The day in Bangladesh; a date alone would be the day in UTC
-        'rx_date_from': '${day}T00:00:00+06:00',
-        'rx_date_to': '${day}T23:59:59+06:00',
+        ..._rxDates(date, date),
       });
       entries.addAll(body.rows.map(RxModel.fromJson));
       hasNext = body.hasNext;
@@ -77,11 +79,48 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
   Future<RxPage> getRxHistory(QueryParams params) => _request(() async {
     final body = await _getList(ApiUrls.doctorRx, {
       ...params.toJson(),
+      ..._rxDates(params.from, params.to),
       'sort': 'rx_date',
       'order': 'desc',
     });
     return RxPage(
       entries: body.rows.map(RxModel.fromJson).toList(),
+      hasNext: body.hasNext,
+    );
+  });
+
+  @override
+  Future<List<MonthRx>> getMonthlyRx({required int year, int? doctorId}) =>
+      _request(() async {
+        final response = await _dio.get<Map<String, dynamic>>(
+          ApiUrls.monthlyRx,
+          queryParameters: {'year': year, 'doctor_id': ?doctorId},
+        );
+        final data = response.data!['data'] as Map<String, dynamic>;
+        return [
+          for (final row in (data['months'] as List).cast<Map>())
+            MonthRx(
+              month: DateTime(year, row['month'] as int),
+              quantity: row['quantity'] as int,
+            ),
+        ];
+      });
+
+  @override
+  Future<DoctorRxPage> getDoctorsRx(QueryParams params) => _request(() async {
+    final body = await _getList(ApiUrls.rxByDoctor, {
+      ...params.toJson(),
+      ..._rxDates(params.from, params.to),
+    });
+    return DoctorRxPage(
+      doctors: [
+        for (final row in body.rows)
+          DoctorRx(
+            doctorId: row['doctor_id'] as int,
+            doctorName: (row['doctor'] as Map)['full_name'] as String,
+            quantity: row['quantity'] as int,
+          ),
+      ],
       hasNext: body.hasNext,
     );
   });
@@ -174,6 +213,12 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
       throw const ServerException('Unexpected response from the server');
     }
   }
+
+  // The days in Bangladesh; a date alone would be the day in UTC
+  static Map<String, String> _rxDates(DateTime? from, DateTime? to) => {
+    if (from != null) 'rx_date_from': '${_isoDate(from)}T00:00:00+06:00',
+    if (to != null) 'rx_date_to': '${_isoDate(to)}T23:59:59+06:00',
+  };
 
   static String _isoDate(DateTime date) =>
       date.toIso8601String().substring(0, 10);

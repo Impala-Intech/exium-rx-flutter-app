@@ -11,4 +11,6 @@ class ApiUrls {
   static const refreshToken = '/api/v1/auth/token/refresh';
   static const doctor = '/api/v1/doctor';
   static const doctorRx = '/api/v1/doctor-rx';
+  static const monthlyRx = '/api/v1/doctor-rx/monthly';
+  static const rxByDoctor = '/api/v1/doctor-rx/by-doctor';
 }

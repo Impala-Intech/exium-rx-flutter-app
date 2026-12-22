@@ -11,14 +11,28 @@ class QueryParams {
   final int page;
   final int size;
   final String? search;
+  final int? doctorId;
 
-  const QueryParams({required this.page, required this.size, this.search});
+  /// Calendar dates, both included. Not in [toJson], because their names differ
+  /// by endpoint.
+  final DateTime? from;
+  final DateTime? to;
+
+  const QueryParams({
+    required this.page,
+    required this.size,
+    this.search,
+    this.doctorId,
+    this.from,
+    this.to,
+  });
 
   Map<String, dynamic> toJson() {
     return {
       "page": page,
       "size": size,
       if (search != null && search!.isNotEmpty) 'search': search,
+      'doctor_id': ?doctorId,
     };
   }
 }

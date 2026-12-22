@@ -93,7 +93,7 @@ class _DoctorFormState extends State<DoctorForm> {
           children: [
             _field(
               _childId,
-              'Child ID',
+              'Chamber ID',
               max: 8,
               isRequired: true,
               capitalization: TextCapitalization.characters,

@@ -7,6 +7,7 @@ import 'package:exium_rx_app/core/usecases/usecase.dart';
 import 'package:exium_rx_app/features/doctor/data/datasources/doctor_remote_data_source.dart';
 import 'package:exium_rx_app/features/doctor/data/models/rx_model.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_totals.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -140,7 +141,20 @@ void main() {
     );
 
     final page = await source.getRxHistory(
-      const QueryParams(page: 1, size: 20),
+      QueryParams(
+        page: 1,
+        size: 20,
+        from: DateTime(2026, 3, 1),
+        to: DateTime(2026, 3, 9),
+      ),
+    );
+
+    expect(
+      adapter.requests.single.uri.queryParameters,
+      allOf(
+        containsPair('rx_date_from', '2026-03-01T00:00:00+06:00'),
+        containsPair('rx_date_to', '2026-03-09T23:59:59+06:00'),
+      ),
     );
 
     expect(
@@ -150,6 +164,75 @@ void main() {
           .having((rx) => rx.status, 'status', RxStatus.pending)
           .having((rx) => rx.doctorName, 'doctorName', 'Test Doctor'),
     );
+  });
+
+  test('reads the total of each month', () async {
+    final source = sourceWith(
+      (_) => (
+        200,
+        {
+          'data': {
+            'months': [
+              {'month': 3, 'quantity': 40},
+            ],
+          },
+        },
+      ),
+    );
+
+    expect(await source.getMonthlyRx(year: 2026, doctorId: 7), [
+      MonthRx(month: DateTime(2026, 3), quantity: 40),
+    ]);
+    await source.getMonthlyRx(year: 2026);
+    expect(adapter.requests.first.path, '/api/v1/doctor-rx/monthly');
+    expect(adapter.requests.map((request) => request.uri.queryParameters), [
+      {'year': '2026', 'doctor_id': '7'},
+      {'year': '2026'},
+    ]);
+  });
+
+  test('reads the total of each doctor', () async {
+    final source = sourceWith(
+      (_) => (
+        200,
+        {
+          'data': [
+            {
+              'doctor_id': 7,
+              'quantity': 40,
+              'doctor': {'full_name': 'Test Doctor'},
+            },
+          ],
+          'pagination': {'has_next': true},
+        },
+      ),
+    );
+
+    final page = await source.getDoctorsRx(
+      QueryParams(
+        page: 1,
+        size: 20,
+        from: DateTime(2026, 3),
+        to: DateTime(2026, 3, 31),
+      ),
+    );
+
+    expect(
+      page,
+      const DoctorRxPage(
+        doctors: [
+          DoctorRx(doctorId: 7, doctorName: 'Test Doctor', quantity: 40),
+        ],
+        hasNext: true,
+      ),
+    );
+    expect(adapter.requests.single.path, '/api/v1/doctor-rx/by-doctor');
+    expect(adapter.requests.single.uri.queryParameters, {
+      'page': '1',
+      'size': '20',
+      'rx_date_from': '2026-03-01T00:00:00+06:00',
+      'rx_date_to': '2026-03-31T23:59:59+06:00',
+    });
   });
 
   test('sends only the date of a new prescription', () async {

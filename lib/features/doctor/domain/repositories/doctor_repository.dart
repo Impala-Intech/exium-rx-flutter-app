@@ -3,6 +3,7 @@ import 'package:exium_rx_app/core/error/failures.dart';
 import 'package:exium_rx_app/core/usecases/usecase.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_totals.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart';
 
 abstract class DoctorRepository {
@@ -14,6 +15,17 @@ abstract class DoctorRepository {
 
   /// The prescriptions of the doctors the user has access to, newest first.
   Future<Either<Failure, RxPage>> getRxHistory(QueryParams params);
+
+  /// The total of each month of [year], of one doctor or of all the user has
+  /// access to.
+  Future<Either<Failure, List<MonthRx>>> getMonthlyRx({
+    required int year,
+    int? doctorId,
+  });
+
+  /// The total of each doctor with a prescription in the given dates, highest
+  /// first.
+  Future<Either<Failure, DoctorRxPage>> getDoctorsRx(QueryParams params);
 
   Future<Either<Failure, Unit>> createDoctor(CreateDoctorParams params);
 
