@@ -16,5 +16,7 @@ Future<Either<Failure, T>> guard<T>(Future<T> Function() action) async {
     return Left(CacheFailure(e.message));
   } on ServerException catch (e) {
     return Left(ServerFailure(e.message));
+  } on DownloadCancelledException {
+    return const Left(DownloadCancelledFailure());
   }
 }

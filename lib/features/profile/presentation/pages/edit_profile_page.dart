@@ -1,6 +1,4 @@
-import 'package:dartz/dartz.dart' show Either;
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
-import 'package:exium_rx_app/core/error/failures.dart';
 import 'package:exium_rx_app/core/widgets/glass.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/core/widgets/submit_button.dart';
@@ -8,7 +6,7 @@ import 'package:exium_rx_app/features/auth/domain/entity/user_entity.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/update_profile.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/profile/presentation/bloc/edit_profile_bloc.dart';
-import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_bloc.dart';
 import 'package:exium_rx_app/features/profile/presentation/widgets/profile_avatar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,7 +14,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Changes the user's photo, name, designation, email and mobile. Needs an
-/// [EditProfileBloc], the [ProfileImageCubit] and the [AuthBloc] above it.
+/// [EditProfileBloc], the [ProfileImageBloc] and the [AuthBloc] above it.
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
 
@@ -227,7 +225,7 @@ class _Header extends StatelessWidget {
   static const _size = 96.0;
 
   Future<void> _changePhoto(BuildContext context) async {
-    final hasPhoto = context.read<ProfileImageCubit>().state.path != null;
+    final hasPhoto = context.read<ProfileImageBloc>().state.path != null;
     final choice = await showModalBottomSheet<_PhotoChoice>(
       context: context,
       showDragHandle: true,
@@ -260,40 +258,44 @@ class _Header extends StatelessWidget {
     );
     if (choice == null || !context.mounted) return;
 
-    final cubit = context.read<ProfileImageCubit>();
-    final Either<Failure, UserEntity> result;
+    final bloc = context.read<ProfileImageBloc>();
     if (choice == _PhotoChoice.remove) {
-      result = await cubit.remove();
-    } else {
-      final Uint8List? bytes;
-      try {
-        // Small and compressed, well under the API's 1 MB
-        final file = await ImagePicker().pickImage(
-          source: choice == _PhotoChoice.camera
-              ? ImageSource.camera
-              : ImageSource.gallery,
-          maxWidth: 600,
-          maxHeight: 600,
-          imageQuality: 85,
-          preferredCameraDevice: CameraDevice.front,
-        );
-        bytes = await file?.readAsBytes();
-      } on PlatformException {
-        if (context.mounted) _show(context, "Couldn't open the photos");
-        return;
-      }
-      if (bytes == null) return;
-      result = await cubit.upload(bytes);
+      bloc.add(const ProfileImageRemoveRequested());
+      return;
     }
-    if (!context.mounted) return;
 
-    result.fold((failure) => _show(context, failure.message), (user) {
-      context.read<AuthBloc>().add(AuthUserChanged(user));
-      _show(
-        context,
-        choice == _PhotoChoice.remove ? 'Photo removed' : 'Photo updated',
+    final Uint8List? bytes;
+    try {
+      // Small and compressed, well under the API's 1 MB
+      final file = await ImagePicker().pickImage(
+        source: choice == _PhotoChoice.camera
+            ? ImageSource.camera
+            : ImageSource.gallery,
+        maxWidth: 600,
+        maxHeight: 600,
+        imageQuality: 85,
+        preferredCameraDevice: CameraDevice.front,
       );
-    });
+      bytes = await file?.readAsBytes();
+    } on PlatformException {
+      if (context.mounted) _show(context, "Couldn't open the photos");
+      return;
+    }
+    if (bytes == null) return;
+    bloc.add(ProfileImageUploadRequested(bytes));
+  }
+
+  // Tells how a save of the photo went
+  static void _onImageChanged(BuildContext context, ProfileImageState state) {
+    switch (state.outcome) {
+      case ProfileImageSaved(:final user, :final removed):
+        context.read<AuthBloc>().add(AuthUserChanged(user));
+        _show(context, removed ? 'Photo removed' : 'Photo updated');
+      case ProfileImageSaveFailed(:final message):
+        _show(context, message);
+      case null:
+        break;
+    }
   }
 
   static void _show(BuildContext context, String message) =>
@@ -305,68 +307,73 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isSaving = context.select(
-      (ProfileImageCubit cubit) => cubit.state.isSaving,
+      (ProfileImageBloc bloc) => bloc.state.isSaving,
     );
 
-    return Column(
-      children: [
-        SizedBox.square(
-          dimension: _size + 8,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // The initials follow the name as it is typed
-              ListenableBuilder(
-                listenable: name,
-                builder: (context, _) => ProfileAvatar(
-                  size: _size,
-                  name: name.text.trim().isEmpty ? user.userId : name.text,
-                ),
-              ),
-              if (isSaving)
-                Container(
-                  width: _size,
-                  height: _size,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.black38,
-                  ),
-                  child: const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
+    return BlocListener<ProfileImageBloc, ProfileImageState>(
+      listenWhen: (previous, current) =>
+          previous.isSaving && current.outcome != null,
+      listener: _onImageChanged,
+      child: Column(
+        children: [
+          SizedBox.square(
+            dimension: _size + 8,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // The initials follow the name as it is typed
+                ListenableBuilder(
+                  listenable: name,
+                  builder: (context, _) => ProfileAvatar(
+                    size: _size,
+                    name: name.text.trim().isEmpty ? user.userId : name.text,
                   ),
                 ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Material(
-                  color: theme.colorScheme.secondary,
-                  shape: CircleBorder(
-                    side: BorderSide(
-                      color: theme.colorScheme.surface,
-                      width: 3,
+                if (isSaving)
+                  Container(
+                    width: _size,
+                    height: _size,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black38,
+                    ),
+                    child: const Center(
+                      child: CircularProgressIndicator(color: Colors.white),
                     ),
                   ),
-                  child: IconButton(
-                    tooltip: 'Change photo',
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 18,
-                    color: theme.colorScheme.onSecondary,
-                    icon: const Icon(Icons.photo_camera_rounded),
-                    onPressed: isSaving ? null : () => _changePhoto(context),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Material(
+                    color: theme.colorScheme.secondary,
+                    shape: CircleBorder(
+                      side: BorderSide(
+                        color: theme.colorScheme.surface,
+                        width: 3,
+                      ),
+                    ),
+                    child: IconButton(
+                      tooltip: 'Change photo',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 18,
+                      color: theme.colorScheme.onSecondary,
+                      icon: const Icon(Icons.photo_camera_rounded),
+                      onPressed: isSaving ? null : () => _changePhoto(context),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          user.userId,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            user.userId,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

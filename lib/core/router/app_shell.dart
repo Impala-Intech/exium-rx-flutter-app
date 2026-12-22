@@ -1,6 +1,8 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/core/widgets/glass.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
+import 'package:exium_rx_app/features/update/presentation/bloc/update_bloc.dart';
+import 'package:exium_rx_app/features/update/presentation/widgets/update_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +28,8 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _loadHistoryWhenOpened(null);
+    // Once a run of the app, after logging in
+    context.read<UpdateBloc>().add(const UpdateLaunchCheckRequested());
   }
 
   @override
@@ -50,37 +54,46 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final shell = widget.navigationShell;
 
-    return PopScope(
-      // Back goes to the home tab before it leaves the app
-      canPop: shell.currentIndex == _homeIndex,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) shell.goBranch(_homeIndex);
-      },
-      child: Scaffold(
-        body: shell,
-        // The pages scroll on behind the tabs
-        extendBody: true,
-        bottomNavigationBar: _FloatingBar(
-          child: NavigationBar(
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: shell.goBranch,
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: 'Home',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.calendar_month_outlined),
-                selectedIcon: Icon(Icons.calendar_month_rounded),
-                label: 'History',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long_rounded),
-                label: 'Doctor history',
-              ),
-            ],
+    return BlocListener<UpdateBloc, UpdateState>(
+      // Offers what the check on launch found. The user's own checks are
+      // answered where they asked.
+      listenWhen: (previous, current) =>
+          previous is UpdateChecking &&
+          previous.quiet &&
+          current is UpdateAvailable,
+      listener: (context, _) => showUpdateDialog(context),
+      child: PopScope(
+        // Back goes to the home tab before it leaves the app
+        canPop: shell.currentIndex == _homeIndex,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) shell.goBranch(_homeIndex);
+        },
+        child: Scaffold(
+          body: shell,
+          // The pages scroll on behind the tabs
+          extendBody: true,
+          bottomNavigationBar: _FloatingBar(
+            child: NavigationBar(
+              selectedIndex: shell.currentIndex,
+              onDestinationSelected: shell.goBranch,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month_rounded),
+                  label: 'History',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long_rounded),
+                  label: 'Doctor history',
+                ),
+              ],
+            ),
           ),
         ),
       ),

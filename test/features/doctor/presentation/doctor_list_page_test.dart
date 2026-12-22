@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:exium_rx_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/profile_image.dart';
-import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_bloc.dart';
 import 'package:exium_rx_app/core/config/theme/theme.dart';
 import 'package:exium_rx_app/core/error/failures.dart';
 import 'package:exium_rx_app/core/usecases/usecase.dart';
@@ -52,9 +52,9 @@ RxEntity rx(int id, int quantity, {RxStatus status = RxStatus.pending}) =>
     );
 
 // The user has no photo, so the repository isn't asked for one
-ProfileImageCubit profileImageCubit(AuthBloc auth) {
+ProfileImageBloc profileImageBloc(AuthBloc auth) {
   final repository = MockAuthRepository();
-  return ProfileImageCubit(
+  return ProfileImageBloc(
     getImage: GetProfileImage(repository),
     uploadImage: UploadProfileImage(repository),
     removeImage: RemoveProfileImage(repository),
@@ -104,7 +104,7 @@ void main() {
         providers: [
           BlocProvider<AuthBloc>.value(value: auth),
           BlocProvider.value(value: bloc),
-          BlocProvider(create: (_) => profileImageCubit(auth)),
+          BlocProvider(create: (_) => profileImageBloc(auth)),
         ],
         child: MaterialApp(
           theme: MaterialTheme(Typography.material2021().englishLike).light(),
@@ -242,10 +242,7 @@ void main() {
     Future<void> step(String action, String expected) async {
       await tester.tap(button(action, 1));
       await tester.pump();
-      expect(
-        tester.widget<TextField>(field(1)).controller!.text,
-        expected,
-      );
+      expect(tester.widget<TextField>(field(1)).controller!.text, expected);
     }
 
     // Nothing to take off an empty field

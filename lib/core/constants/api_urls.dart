@@ -15,4 +15,9 @@ class ApiUrls {
   static const doctorRx = '/api/v1/doctor-rx';
   static const monthlyRx = '/api/v1/doctor-rx/monthly';
   static const rxByDoctor = '/api/v1/doctor-rx/by-doctor';
+
+  /// The releases of the app on GitHub, newest first. Each carries the APK
+  /// that updates the app. A full URL: not on [baseURL].
+  static const githubReleases =
+      'https://api.github.com/repos/Impala-Intech/exium-rx-flutter-app/releases';
 }

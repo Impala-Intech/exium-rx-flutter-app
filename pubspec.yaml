@@ -38,6 +38,9 @@ dependencies:
   cookie_jar: ^4.0.9
   dio_cookie_manager: ^3.5.0
   image_picker: ^1.2.4
+  package_info_plus: ^10.2.2
+  pub_semver: ^2.2.1
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:

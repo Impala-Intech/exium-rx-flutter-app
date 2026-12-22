@@ -1,11 +1,11 @@
 import 'package:exium_rx_app/core/widgets/user_avatar.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The logged in user's photo, or their initials. Needs the [AuthBloc] and the
-/// [ProfileImageCubit] above it.
+/// [ProfileImageBloc] above it.
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({super.key, this.size = 36, this.name});
 
@@ -22,9 +22,7 @@ class ProfileAvatar extends StatelessWidget {
         _ => null,
       },
     );
-    final image = context.select(
-      (ProfileImageCubit cubit) => cubit.state.bytes,
-    );
+    final image = context.select((ProfileImageBloc bloc) => bloc.state.bytes);
 
     return UserAvatar(name: name ?? userName, image: image, size: size);
   }

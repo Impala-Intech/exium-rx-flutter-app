@@ -36,3 +36,8 @@ class SessionExpiredException implements Exception {
     this.message = 'Your session has expired. Log in again',
   ]);
 }
+
+/// The user stopped a download.
+class DownloadCancelledException implements Exception {
+  const DownloadCancelledException();
+}

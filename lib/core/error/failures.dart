@@ -38,3 +38,7 @@ class SessionExpiredFailure extends Failure {
     super.message = 'Your session has expired. Log in again',
   ]);
 }
+
+class DownloadCancelledFailure extends Failure {
+  const DownloadCancelledFailure([super.message = 'The download was stopped']);
+}

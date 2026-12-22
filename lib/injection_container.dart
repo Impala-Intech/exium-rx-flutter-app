@@ -1,6 +1,8 @@
+import 'dart:io';
+
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
-import 'package:exium_rx_app/core/config/theme/theme_cubit.dart';
+import 'package:exium_rx_app/core/config/theme/theme_bloc.dart';
 import 'package:exium_rx_app/core/network/api_client.dart';
 import 'package:exium_rx_app/core/router/router.dart';
 import 'package:exium_rx_app/features/auth/data/datasources/auth_local_data_source.dart';
@@ -32,8 +34,16 @@ import 'package:exium_rx_app/features/doctor/presentation/bloc/month_doctors_blo
 import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
 import 'package:exium_rx_app/features/profile/presentation/bloc/edit_profile_bloc.dart';
-import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_bloc.dart';
+import 'package:exium_rx_app/features/update/data/datasources/release_remote_data_source.dart';
+import 'package:exium_rx_app/features/update/data/repositories/update_repository_impl.dart';
+import 'package:exium_rx_app/features/update/domain/repositories/update_repository.dart';
+import 'package:exium_rx_app/features/update/domain/usecases/check_for_update.dart';
+import 'package:exium_rx_app/features/update/domain/usecases/download_update.dart';
+import 'package:exium_rx_app/features/update/domain/usecases/install_update.dart';
+import 'package:exium_rx_app/features/update/presentation/bloc/update_bloc.dart';
 import 'package:get_it/get_it.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,7 +58,7 @@ Future<void> init() async {
   sl.registerSingleton(await SharedPreferences.getInstance());
   sl.registerSingleton(ApiClient(cookieJar: sl()));
   sl.registerSingleton<Dio>(sl<ApiClient>().dio);
-  sl.registerLazySingleton(() => ThemeCubit(prefs: sl()));
+  sl.registerLazySingleton(() => ThemeBloc(prefs: sl()));
 
   // Auth
   sl.registerLazySingleton<AuthRemoteDataSource>(
@@ -83,7 +93,7 @@ Future<void> init() async {
   sl.registerLazySingleton(() => UploadProfileImage(sl()));
   sl.registerLazySingleton(() => RemoveProfileImage(sl()));
   sl.registerLazySingleton(
-    () => ProfileImageCubit(
+    () => ProfileImageBloc(
       getImage: sl(),
       uploadImage: sl(),
       removeImage: sl(),
@@ -114,6 +124,41 @@ Future<void> init() async {
     (month, _) => MonthDoctorsBloc(sl(), month: month),
   );
   sl.registerFactory(() => DoctorPickerBloc(sl()));
+
+  // Update
+  final packageInfo = await PackageInfo.fromPlatform();
+  sl.registerLazySingleton<ReleaseRemoteDataSource>(
+    // Its own Dio: GitHub needs neither the API's base URL nor its cookies
+    () => ReleaseRemoteDataSourceImpl(
+      Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
+        ),
+      ),
+    ),
+  );
+  sl.registerLazySingleton<UpdateRepository>(
+    () => UpdateRepositoryImpl(
+      remote: sl(),
+      currentVersion: packageInfo.version,
+      // In the app's cache, which the installer may read without a permission
+      downloadDirectory: () async =>
+          Directory('${(await getTemporaryDirectory()).path}/updates'),
+    ),
+  );
+  sl.registerLazySingleton(() => CheckForUpdate(sl()));
+  sl.registerLazySingleton(() => DownloadUpdate(sl()));
+  sl.registerLazySingleton(() => InstallUpdate(sl()));
+  sl.registerLazySingleton(
+    () => UpdateBloc(
+      checkForUpdate: sl(),
+      downloadUpdate: sl(),
+      installUpdate: sl(),
+      currentVersion: packageInfo.version,
+      canInstall: Platform.isAndroid,
+    ),
+  );
 
   // Router
   sl.registerLazySingleton(

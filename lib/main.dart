@@ -1,9 +1,10 @@
 import 'package:exium_rx_app/core/config/theme/theme.dart';
-import 'package:exium_rx_app/core/config/theme/theme_cubit.dart';
+import 'package:exium_rx_app/core/config/theme/theme_bloc.dart';
 import 'package:exium_rx_app/core/config/theme/utils.dart';
 import 'package:exium_rx_app/core/router/router.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_bloc.dart';
+import 'package:exium_rx_app/features/update/presentation/bloc/update_bloc.dart';
 import 'package:exium_rx_app/injection_container.dart' as di;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -28,11 +29,12 @@ class App extends StatelessWidget {
     return MultiBlocProvider(
       // .value, because these live as long as the app
       providers: [
-        BlocProvider.value(value: di.sl<ThemeCubit>()),
+        BlocProvider.value(value: di.sl<ThemeBloc>()),
         BlocProvider.value(value: di.sl<AuthBloc>()),
-        BlocProvider.value(value: di.sl<ProfileImageCubit>()),
+        BlocProvider.value(value: di.sl<ProfileImageBloc>()),
+        BlocProvider.value(value: di.sl<UpdateBloc>()),
       ],
-      child: BlocBuilder<ThemeCubit, ThemeMode>(
+      child: BlocBuilder<ThemeBloc, ThemeMode>(
         builder: (context, themeMode) {
           return MaterialApp.router(
             title: "Exium Rx App",

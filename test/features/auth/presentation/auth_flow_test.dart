@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
 import 'package:exium_rx_app/core/error/failures.dart';
 import 'package:exium_rx_app/core/router/router.dart';
 import 'package:exium_rx_app/features/auth/domain/entity/user_entity.dart';
@@ -14,7 +16,7 @@ import 'package:exium_rx_app/features/auth/domain/usecases/profile_image.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/restore_session.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/update_profile.dart';
 import 'package:exium_rx_app/features/profile/presentation/bloc/edit_profile_bloc.dart';
-import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_cubit.dart';
+import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/reset_password_bloc.dart';
 import 'package:exium_rx_app/core/usecases/usecase.dart';
@@ -36,6 +38,12 @@ import 'package:exium_rx_app/features/doctor/presentation/bloc/month_doctors_blo
 import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:exium_rx_app/features/update/data/datasources/release_remote_data_source.dart';
+import 'package:exium_rx_app/features/update/data/repositories/update_repository_impl.dart';
+import 'package:exium_rx_app/features/update/domain/usecases/check_for_update.dart';
+import 'package:exium_rx_app/features/update/domain/usecases/download_update.dart';
+import 'package:exium_rx_app/features/update/domain/usecases/install_update.dart';
+import 'package:exium_rx_app/features/update/presentation/bloc/update_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -129,11 +137,11 @@ void main() {
       authBloc: bloc,
       createResetPasswordBloc: () =>
           ResetPasswordBloc(ResetPassword(repository)),
-      createEditProfileBloc: () =>
-          EditProfileBloc(UpdateProfile(repository)),
+      createEditProfileBloc: () => EditProfileBloc(UpdateProfile(repository)),
       createDoctorListBloc: () => DoctorListBloc(
         getDoctors: GetDoctors(doctors),
-        getDayRx: GetDayRx(doctors), setRxQuantity: SetRxQuantity(doctors),
+        getDayRx: GetDayRx(doctors),
+        setRxQuantity: SetRxQuantity(doctors),
       ),
       createDoctorBloc: () => CreateDoctorBloc(CreateDoctor(doctors)),
       createRxHistoryBloc: () => RxHistoryBloc(GetRxHistory(doctors)),
@@ -149,7 +157,7 @@ void main() {
       bloc.close();
     });
 
-    final images = ProfileImageCubit(
+    final images = ProfileImageBloc(
       getImage: GetProfileImage(repository),
       uploadImage: UploadProfileImage(repository),
       removeImage: RemoveProfileImage(repository),
@@ -157,12 +165,28 @@ void main() {
     );
     addTearDown(images.close);
 
+    // Can't install, so it doesn't check GitHub on launch
+    final updates = UpdateRepositoryImpl(
+      remote: ReleaseRemoteDataSourceImpl(Dio()),
+      currentVersion: '1.0.0',
+      downloadDirectory: () async => Directory.systemTemp,
+    );
+    final update = UpdateBloc(
+      checkForUpdate: CheckForUpdate(updates),
+      downloadUpdate: DownloadUpdate(updates),
+      installUpdate: InstallUpdate(updates),
+      currentVersion: '1.0.0',
+      canInstall: false,
+    );
+    addTearDown(update.close);
+
     bloc.add(const AuthStarted());
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
           BlocProvider.value(value: bloc),
           BlocProvider.value(value: images),
+          BlocProvider.value(value: update),
         ],
         child: MaterialApp.router(routerConfig: router.config),
       ),
@@ -215,6 +239,7 @@ void main() {
 
     await openProfile(tester);
     expect(find.text('Test User'), findsOneWidget);
+    await tester.ensureVisible(find.text('Log out'));
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Log in'), findsOneWidget);
@@ -353,8 +378,10 @@ void main() {
       imagePath: '/users/a.png',
     );
     restoreWith(const Right(withPhoto));
-    when(repository.getProfileImage).thenAnswer((_) async => Right(onePixelPng));
-    when(repository.removeProfileImage).thenAnswer((_) async => const Right(user));
+    when(repository.getProfileImage)
+        .thenAnswer((_) async => Right(onePixelPng));
+    when(repository.removeProfileImage)
+        .thenAnswer((_) async => const Right(user));
     await pumpApp(tester);
 
     verify(repository.getProfileImage).called(1);
@@ -435,9 +462,9 @@ void main() {
     await openTab(tester, 'History');
     expect(find.text(const NetworkFailure().message), findsOneWidget);
 
-    when(() => requestMonths(null)).thenAnswer(
-      (_) async => Right([MonthRx(month: thisMonth, quantity: 5)]),
-    );
+    when(
+      () => requestMonths(null),
+    ).thenAnswer((_) async => Right([MonthRx(month: thisMonth, quantity: 5)]));
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('5 Qty.'), findsOneWidget);

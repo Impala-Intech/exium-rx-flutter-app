@@ -1,0 +1,6 @@
+# Copy to android/key.properties (ignored by git) to sign release builds with
+# the release key. storeFile is relative to android/app.
+storeFile=upload-keystore.jks
+storePassword=
+keyAlias=upload
+keyPassword=
