@@ -13,6 +13,8 @@ import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart'
 abstract class DoctorRemoteDataSource {
   Future<DoctorPage> getDoctors(QueryParams params);
 
+  Future<DoctorModel> getDoctor(int id);
+
   Future<List<RxModel>> getDayRx(DateTime date);
 
   Future<RxPage> getRxHistory(QueryParams params);
@@ -30,6 +32,9 @@ abstract class DoctorRemoteDataSource {
   Future<RxModel> updateRx(RxEntity rx, {required int quantity});
 
   Future<void> deleteRx(int id);
+
+  /// Sets the status of all of [ids], or of none, and returns them.
+  Future<List<RxModel>> setRxStatus(List<int> ids, RxStatus status);
 }
 
 class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
@@ -51,6 +56,15 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
       doctors: body.rows.map(DoctorModel.fromJson).toList(),
       hasNext: body.hasNext,
     );
+  });
+
+  @override
+  Future<DoctorModel> getDoctor(int id) => _request(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '${ApiUrls.doctor}/$id',
+    );
+    final data = response.data!['data'] as Map<String, dynamic>;
+    return DoctorModel.fromJson(data['doctor'] as Map<String, dynamic>);
   });
 
   @override
@@ -161,6 +175,20 @@ class DoctorRemoteDataSourceImpl implements DoctorRemoteDataSource {
   @override
   Future<void> deleteRx(int id) =>
       _request(() => _dio.delete<dynamic>('${ApiUrls.doctorRx}/$id'));
+
+  @override
+  Future<List<RxModel>> setRxStatus(List<int> ids, RxStatus status) =>
+      _request(() async {
+        final response = await _dio.patch<Map<String, dynamic>>(
+          ApiUrls.doctorRxStatus,
+          data: {'ids': ids, 'status': status.name},
+        );
+        final data = response.data!['data'] as Map<String, dynamic>;
+        return (data['doctor_rx'] as List)
+            .cast<Map<String, dynamic>>()
+            .map(RxModel.fromJson)
+            .toList();
+      });
 
   // Both endpoints answer with { data: { doctor_rx } }
   RxModel _rxOf(Response<Map<String, dynamic>> response) {

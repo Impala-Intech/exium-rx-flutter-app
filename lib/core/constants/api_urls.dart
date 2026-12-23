@@ -13,6 +13,9 @@ class ApiUrls {
   static const refreshToken = '/api/v1/auth/token/refresh';
   static const doctor = '/api/v1/doctor';
   static const doctorRx = '/api/v1/doctor-rx';
+
+  /// Reviews several prescriptions at once.
+  static const doctorRxStatus = '/api/v1/doctor-rx/status';
   static const monthlyRx = '/api/v1/doctor-rx/monthly';
   static const monthReport = '/api/v1/doctor-rx/month-report';
   static const colleagueReport = '/api/v1/doctor-rx/colleague-report';

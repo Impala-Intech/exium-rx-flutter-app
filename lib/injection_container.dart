@@ -24,7 +24,9 @@ import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart'
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_day_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_monthly_rx.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctor.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_rx_history.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/review_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/set_rx_quantity.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/create_doctor_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
@@ -128,7 +130,11 @@ Future<void> init() async {
     () => DoctorListBloc(getDoctors: sl(), getDayRx: sl(), setRxQuantity: sl()),
   );
   sl.registerFactory(() => CreateDoctorBloc(sl()));
-  sl.registerFactory(() => RxHistoryBloc(sl()));
+  sl.registerLazySingleton(() => GetDoctor(sl()));
+  sl.registerLazySingleton(() => ReviewRx(sl()));
+  sl.registerFactory(
+    () => RxHistoryBloc(getRxHistory: sl(), getDoctor: sl(), reviewRx: sl()),
+  );
   sl.registerFactory(() => MonthlyRxBloc(sl()));
   sl.registerFactory(() => DoctorMonthlyRxBloc(sl()));
   sl.registerFactory(() => DoctorPickerBloc(sl()));

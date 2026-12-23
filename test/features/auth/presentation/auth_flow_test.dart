@@ -28,7 +28,9 @@ import 'package:exium_rx_app/features/doctor/domain/usecases/create_doctor.dart'
 import 'package:exium_rx_app/features/doctor/domain/usecases/set_rx_quantity.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctors.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_monthly_rx.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/get_doctor.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_rx_history.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/review_rx.dart';
 import 'package:exium_rx_app/features/doctor/domain/usecases/get_day_rx.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/create_doctor_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
@@ -102,6 +104,9 @@ void main() {
     );
     when(() => doctors.getDayRx(any()))
         .thenAnswer((_) async => const Right([]));
+    // The doctor's details are only shown, so the page works without them
+    when(() => doctors.getDoctor(any()))
+        .thenAnswer((_) async => const Left(ServerFailure('Not stubbed')));
     when(() => doctors.getRxHistory(any())).thenAnswer(
       (_) async => Right(
         RxPage(
@@ -248,7 +253,11 @@ void main() {
         setRxQuantity: SetRxQuantity(doctors),
       ),
       createDoctorBloc: () => CreateDoctorBloc(CreateDoctor(doctors)),
-      createRxHistoryBloc: () => RxHistoryBloc(GetRxHistory(doctors)),
+      createRxHistoryBloc: () => RxHistoryBloc(
+        getRxHistory: GetRxHistory(doctors),
+        getDoctor: GetDoctor(doctors),
+        reviewRx: ReviewRx(doctors),
+      ),
       createMonthlyRxBloc: () => MonthlyRxBloc(GetMonthlyRx(doctors)),
       createDoctorMonthlyRxBloc: () =>
           DoctorMonthlyRxBloc(GetMonthlyRx(doctors)),

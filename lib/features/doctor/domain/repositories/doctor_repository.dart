@@ -10,6 +10,8 @@ abstract class DoctorRepository {
   /// The doctors the user has access to, by name.
   Future<Either<Failure, DoctorPage>> getDoctors(QueryParams params);
 
+  Future<Either<Failure, DoctorEntity>> getDoctor(int id);
+
   /// All prescriptions on [date], oldest first.
   Future<Either<Failure, List<RxEntity>>> getDayRx(DateTime date);
 
@@ -37,4 +39,10 @@ abstract class DoctorRepository {
   });
 
   Future<Either<Failure, Unit>> deleteRx(int id);
+
+  /// Approves or disapproves all of [ids], or none, and returns them.
+  Future<Either<Failure, List<RxEntity>>> setRxStatus(
+    List<int> ids,
+    RxStatus status,
+  );
 }

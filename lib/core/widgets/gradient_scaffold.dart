@@ -2,10 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 /// A [Scaffold] on the [PageBackground].
 class GradientScaffold extends StatelessWidget {
-  const GradientScaffold({super.key, this.appBar, required this.body});
+  const GradientScaffold({
+    super.key,
+    this.appBar,
+    required this.body,
+    this.bottomBar,
+  });
 
   final PreferredSizeWidget? appBar;
   final Widget body;
+
+  /// Under the [body], such as actions on what is selected in it.
+  final Widget? bottomBar;
 
   @override
   Widget build(BuildContext context) => PageBackground(
@@ -13,6 +21,7 @@ class GradientScaffold extends StatelessWidget {
       backgroundColor: Colors.transparent,
       appBar: appBar,
       body: body,
+      bottomNavigationBar: bottomBar,
     ),
   );
 }

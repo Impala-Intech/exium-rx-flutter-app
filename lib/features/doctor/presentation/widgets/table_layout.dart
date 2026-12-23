@@ -12,9 +12,13 @@ class TablePage extends StatelessWidget {
     required this.heading,
     required this.header,
     required this.rows,
+    this.bottomBar,
   });
 
   final RefreshCallback onRefresh;
+
+  /// Under the table, such as actions on its selected rows.
+  final Widget? bottomBar;
 
   /// The same as in the [SliverTableCard].
   final Widget heading;
@@ -24,6 +28,7 @@ class TablePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GradientScaffold(
     appBar: const MainAppBar(),
+    bottomBar: bottomBar,
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),

@@ -19,6 +19,10 @@ class DoctorRepositoryImpl implements DoctorRepository {
       guard(() => _remote.getDoctors(params));
 
   @override
+  Future<Either<Failure, DoctorEntity>> getDoctor(int id) =>
+      guard(() => _remote.getDoctor(id));
+
+  @override
   Future<Either<Failure, List<RxEntity>>> getDayRx(DateTime date) =>
       guard(() => _remote.getDayRx(date));
 
@@ -59,4 +63,10 @@ class DoctorRepositoryImpl implements DoctorRepository {
     await _remote.deleteRx(id);
     return unit;
   });
+
+  @override
+  Future<Either<Failure, List<RxEntity>>> setRxStatus(
+    List<int> ids,
+    RxStatus status,
+  ) => guard(() => _remote.setRxStatus(ids, status));
 }
