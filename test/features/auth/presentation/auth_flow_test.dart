@@ -288,7 +288,10 @@ void main() {
 
     // Can't install, so it doesn't check GitHub on launch
     final updates = UpdateRepositoryImpl(
-      remote: ReleaseRemoteDataSourceImpl(Dio()),
+      remote: ReleaseRemoteDataSourceImpl(
+        Dio(),
+        releasesUrl: 'https://api.test/api/v1/app/releases',
+      ),
       currentVersion: '1.0.0',
       downloadDirectory: () async => Directory.systemTemp,
     );

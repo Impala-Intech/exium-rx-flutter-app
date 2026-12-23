@@ -28,7 +28,11 @@ class FakeGitHub implements HttpClientAdapter {
   ) async {
     if (options.uri.path.endsWith('/releases')) {
       return ResponseBody.fromString(
-        jsonEncode(status == 200 ? releases : {'message': 'API rate limit'}),
+        jsonEncode(
+          status == 200
+              ? {'success': true, 'data': releases}
+              : {'success': false, 'message': 'Unexpected error occurred.'},
+        ),
         status,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -102,6 +106,7 @@ void main() {
     final repository = UpdateRepositoryImpl(
       remote: ReleaseRemoteDataSourceImpl(
         Dio()..httpClientAdapter = FakeGitHub(releases, status: status),
+        releasesUrl: 'https://api.test/api/v1/app/releases',
       ),
       currentVersion: current,
       downloadDirectory: () async => tempDir,
@@ -177,14 +182,14 @@ void main() {
   });
 
   test('says why the check failed', () async {
-    final bloc = blocWith([], status: 403);
+    final bloc = blocWith([], status: 500);
 
     expect(await check(bloc), isNull);
-    expect(bloc.state, const UpdateFailed('API rate limit'));
+    expect(bloc.state, const UpdateFailed('Unexpected error occurred.'));
   });
 
   test('is quiet when the check on launch fails, and checks once', () async {
-    final bloc = blocWith([], status: 403);
+    final bloc = blocWith([], status: 500);
 
     final states = <UpdateState>[];
     bloc.stream.listen(states.add);

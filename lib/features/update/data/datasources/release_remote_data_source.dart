@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:exium_rx_app/core/constants/api_urls.dart';
 import 'package:exium_rx_app/core/error/expections.dart';
 import 'package:exium_rx_app/core/network/dio_error_mapper.dart';
 import 'package:exium_rx_app/features/update/domain/entity/app_release.dart';
@@ -26,10 +25,14 @@ abstract class ReleaseRemoteDataSource {
 }
 
 class ReleaseRemoteDataSourceImpl implements ReleaseRemoteDataSource {
-  ReleaseRemoteDataSourceImpl(this._dio);
+  ReleaseRemoteDataSourceImpl(this._dio, {required this._releasesUrl});
 
-  /// Not the API's Dio: GitHub needs neither its base URL nor its cookies.
+  /// Not the API's Dio: the APK comes from GitHub, which needs neither the
+  /// API's base URL nor its cookies.
   final Dio _dio;
+
+  /// The API's list of releases, as a full URL.
+  final String _releasesUrl;
 
   CancelToken? _cancelToken;
 
@@ -39,17 +42,9 @@ class ReleaseRemoteDataSourceImpl implements ReleaseRemoteDataSource {
   }) async {
     final List<dynamic> body;
     try {
-      final response = await _dio.get<List<dynamic>>(
-        ApiUrls.githubReleases,
-        queryParameters: {'per_page': 30},
-        options: Options(
-          headers: {
-            'Accept': 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
-        ),
-      );
-      body = response.data ?? const [];
+      final response = await _dio.get<Map<String, dynamic>>(_releasesUrl);
+      final data = response.data?['data'];
+      body = data is List ? data : const [];
     } on DioException catch (e) {
       throw mapDioException(e);
     }

@@ -21,8 +21,8 @@ class ApiUrls {
   static const colleagueReport = '/api/v1/doctor-rx/colleague-report';
   static const colleagues = '/api/v1/user/colleagues';
 
-  /// The releases of the app on GitHub, newest first. Each carries the APK
-  /// that updates the app. A full URL: not on [baseURL].
-  static const githubReleases =
-      'https://api.github.com/repos/Impala-Intech/exium-rx-flutter-app/releases';
+  /// The app's GitHub releases, newest first. Each carries the APK that
+  /// updates the app. The API caches them: phones that asked GitHub
+  /// themselves shared its limit of 60 calls an hour per IP.
+  static const appReleases = '/api/v1/app/releases';
 }

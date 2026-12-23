@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
+import 'package:exium_rx_app/core/constants/api_urls.dart';
 import 'package:exium_rx_app/core/config/theme/theme_bloc.dart';
 import 'package:exium_rx_app/core/network/api_client.dart';
 import 'package:exium_rx_app/core/router/router.dart';
@@ -161,7 +162,8 @@ Future<void> init() async {
   // Update
   final packageInfo = await PackageInfo.fromPlatform();
   sl.registerLazySingleton<ReleaseRemoteDataSource>(
-    // Its own Dio: GitHub needs neither the API's base URL nor its cookies
+    // Its own Dio: the APK comes from GitHub, which needs neither the API's
+    // base URL nor its cookies
     () => ReleaseRemoteDataSourceImpl(
       Dio(
         BaseOptions(
@@ -169,6 +171,7 @@ Future<void> init() async {
           receiveTimeout: const Duration(seconds: 15),
         ),
       ),
+      releasesUrl: '${ApiUrls.baseURL}${ApiUrls.appReleases}',
     ),
   );
   sl.registerLazySingleton<UpdateRepository>(
