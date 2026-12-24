@@ -31,6 +31,15 @@ class ReportRemoteDataSourceImpl implements ReportRemoteDataSource {
           designation: row['designation'] as String?,
           areaName: row['area_name'] as String?,
           regionName: row['region_name'] as String?,
+          rm: switch (row['rm_id']) {
+            final String rmId => ColleagueRm(
+              userId: rmId,
+              fullName: row['rm_name'] as String? ?? rmId,
+              designation: row['rm_designation'] as String?,
+              regionName: row['region_name'] as String?,
+            ),
+            _ => null,
+          },
         ),
     ];
   });

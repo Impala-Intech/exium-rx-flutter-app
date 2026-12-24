@@ -18,6 +18,7 @@ import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_table.d
 import 'package:exium_rx_app/features/doctor/presentation/widgets/list_status.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_summary.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/table_layout.dart';
+import 'package:exium_rx_app/features/profile/presentation/widgets/user_info_card.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -238,6 +239,8 @@ class _Heading extends StatelessWidget {
           title: 'Exium Rx Generation',
           subtitle: 'Overview of listed doctors with Rx Entries',
         ),
+        const SizedBox(height: AppSpacing.md),
+        const UserInfoCard(),
         const SizedBox(height: AppSpacing.md),
         summary,
         const SizedBox(height: AppSpacing.md),

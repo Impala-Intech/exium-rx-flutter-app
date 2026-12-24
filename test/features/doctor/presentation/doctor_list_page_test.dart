@@ -85,6 +85,11 @@ void main() {
   });
 
   Future<void> pumpPage(WidgetTester tester, {String role = 'mio'}) async {
+    // A phone's height, so the rows fit under the user's card
+    tester.view
+      ..physicalSize = const Size(800, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final auth = MockAuthBloc();
     when(() => auth.state)
         .thenReturn(Authenticated(UserEntity(userId: 'U1', role: role)));

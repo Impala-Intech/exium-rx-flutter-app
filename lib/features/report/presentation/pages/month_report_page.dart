@@ -1,7 +1,11 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
+import 'package:exium_rx_app/core/utils/csv_report.dart';
+import 'package:exium_rx_app/core/widgets/download_report_button.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/filter_button.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/list_status.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/table_layout.dart';
+import 'package:exium_rx_app/features/report/domain/entity/colleague.dart';
+import 'package:exium_rx_app/features/report/domain/entity/month_report.dart';
 import 'package:exium_rx_app/features/report/presentation/bloc/colleagues_bloc.dart';
 import 'package:exium_rx_app/features/report/presentation/bloc/month_report_bloc.dart';
 import 'package:exium_rx_app/features/report/presentation/widgets/colleague_brief.dart';
@@ -19,18 +23,48 @@ class MonthReportPage extends StatelessWidget {
   /// An mio's month: the month is fixed, and the title.
   const MonthReportPage.month({super.key})
     : createColleaguesBloc = null,
+      scope = const ColleagueScope.all(),
+      intro = null,
+      canDownload = false,
+      canPickMonth = false,
       title = null,
       subtitle = 'Total Rx of each doctor in this month';
+
+  /// An mio's own report, in any month.
+  const MonthReportPage.own({super.key})
+    : createColleaguesBloc = null,
+      scope = const ColleagueScope.all(),
+      intro = null,
+      canDownload = false,
+      canPickMonth = true,
+      title = 'Monthly Report',
+      subtitle = 'Total Rx of each doctor in a month';
 
   /// A manager's report of their colleagues, in any month.
   const MonthReportPage.colleagues({
     super.key,
     required ColleaguesBloc Function() this.createColleaguesBloc,
-  }) : title = 'Monthly Report',
+    this.scope = const ColleagueScope.all(),
+    this.intro,
+    this.canDownload = false,
+  }) : canPickMonth = true,
+       title = 'Monthly Report',
        subtitle = 'Total Rx of each doctor in a month, by colleague';
 
-  /// Null when there is no colleague to choose, and the month can't change.
+  /// Null when there is no colleague to choose.
   final ColleaguesBloc Function()? createColleaguesBloc;
+
+  /// Which colleagues can be chosen.
+  final ColleagueScope scope;
+
+  /// Above the colleague, such as who the user is and the rm they chose.
+  final Widget? intro;
+
+  /// Whether the report can be saved as a file.
+  final bool canDownload;
+
+  /// Whether the month can change.
+  final bool canPickMonth;
 
   /// Null for the name of the month.
   final String? title;
@@ -61,6 +95,7 @@ class MonthReportPage extends StatelessWidget {
       context,
       createBloc: createColleaguesBloc!,
       selected: _filterOf(context).colleague,
+      scope: scope,
     );
     if (choice == null || !context.mounted) return;
     _apply(context, _filterOf(context).withColleague(choice));
@@ -86,12 +121,70 @@ class MonthReportPage extends StatelessWidget {
     _apply(context, _filterOf(context).withCompareMonth(month));
   }
 
+  CsvReport _report(MonthReportFilter filter, MonthReport report) {
+    final colleague = filter.colleague;
+    final rm = colleague?.colleague?.rm ?? scope.rm;
+    final month = shortMonthLabel(report.month);
+    final compareMonth = switch (report.compareMonth) {
+      final month? => shortMonthLabel(month),
+      null => null,
+    };
+    final compareQuantity = report.compareQuantity;
+    return CsvReport(
+      fileName:
+          'monthly-report-${fileSlug(colleague?.userId ?? 'all')}-'
+          '${fileDate(report.month).substring(0, 7)}.csv',
+      rows: [
+        ['Monthly Report'],
+        if (colleague != null)
+          [
+            'Colleague',
+            switch (colleague.colleague) {
+              final one? => '${one.fullName} (${one.userId})',
+              null => 'All colleagues',
+            },
+          ],
+        if (rm != null) ['RM', '${rm.fullName} (${rm.userId})'],
+        ['Month', month],
+        if (compareMonth != null) ['Compared with', compareMonth],
+        ['Downloaded', fileDate(DateTime.now())],
+        [],
+        [
+          '#',
+          'Doctor',
+          '$month (Qty.)',
+          if (compareMonth != null) ...['$compareMonth (Qty.)', 'Change'],
+        ],
+        for (final (index, doctor) in report.doctors.indexed)
+          [
+            index + 1,
+            doctor.doctorName,
+            doctor.quantity,
+            if (compareMonth != null) ...[
+              doctor.compareQuantity ?? 0,
+              doctor.quantity - (doctor.compareQuantity ?? 0),
+            ],
+          ],
+        [],
+        [
+          '',
+          'Total',
+          report.quantity,
+          if (compareMonth != null) ...[
+            compareQuantity ?? 0,
+            report.quantity - (compareQuantity ?? 0),
+          ],
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<MonthReportBloc>().state;
     final filter = state.filter;
     final colleague = filter.colleague;
-    final canChoose = createColleaguesBloc != null;
+    final canPickColleague = createColleaguesBloc != null;
     final report = state.report;
 
     return TablePage(
@@ -106,7 +199,11 @@ class MonthReportPage extends StatelessWidget {
             subtitle: subtitle,
           ),
           const SizedBox(height: AppSpacing.md),
-          if (canChoose) ...[
+          if (intro case final intro?) ...[
+            intro,
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (canPickColleague && scope.canPick) ...[
             Align(
               alignment: Alignment.centerLeft,
               child: FilterButton(
@@ -126,7 +223,7 @@ class MonthReportPage extends StatelessWidget {
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
             children: [
-              if (canChoose)
+              if (canPickMonth)
                 FilterButton(
                   icon: Icons.calendar_month_outlined,
                   placeholder: 'Select month',
@@ -149,6 +246,17 @@ class MonthReportPage extends StatelessWidget {
           if (report != null) ...[
             const SizedBox(height: AppSpacing.md),
             MonthReportTotals(report: report),
+            if (canDownload &&
+                state.status == MonthReportStatus.loaded &&
+                report.doctors.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerRight,
+                child: DownloadReportButton(
+                  prepare: () async => _report(filter, report),
+                ),
+              ),
+            ],
           ],
         ],
       ),
@@ -163,8 +271,12 @@ class MonthReportPage extends StatelessWidget {
   Widget _rows(BuildContext context, MonthReportState state) {
     final bloc = context.read<MonthReportBloc>();
     if (state.status == MonthReportStatus.idle) {
-      return const SliverTableStatus(
-        child: ListMessage('Select a colleague to see their report'),
+      return SliverTableStatus(
+        child: ListMessage(
+          scope.canPick
+              ? 'Select a colleague to see their report'
+              : 'Select an RM, then a colleague',
+        ),
       );
     }
     if (state.status == MonthReportStatus.failed) {

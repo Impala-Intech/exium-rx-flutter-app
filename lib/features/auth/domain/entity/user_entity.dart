@@ -31,6 +31,10 @@ class UserEntity extends Equatable {
   /// An rm has the tabs too, with the Rx of their region as home.
   bool get isRm => role == 'rm';
 
+  /// A zm has the tabs of an rm, but only views: they choose an rm, then one
+  /// of their mios. Their area is their zone.
+  bool get isZm => role == 'zm';
+
   @override
   List<Object?> get props => [
     userId,

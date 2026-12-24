@@ -2,11 +2,12 @@ import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/core/widgets/main_app_bar.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:exium_rx_app/features/profile/presentation/widgets/user_info_card.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Home for the roles without tabs (zm, sm, gm, superadmin). The mio and the
-/// rm have their own tabs; the pages of these roles are still to come.
+/// Home for the roles without tabs (sm, gm, superadmin). The mio, rm and zm
+/// have their own tabs; the pages of these roles are still to come.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
@@ -28,6 +29,11 @@ class DashboardPage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: const UserInfoCard(),
+              ),
+              const SizedBox(height: AppSpacing.lg),
               Icon(
                 Icons.dashboard_outlined,
                 size: 48,

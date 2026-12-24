@@ -48,6 +48,7 @@ import 'package:exium_rx_app/features/report/presentation/bloc/month_report_bloc
 import 'package:exium_rx_app/features/rm/domain/entity/colleague_doctor.dart';
 import 'package:exium_rx_app/features/rm/domain/entity/region_rx.dart';
 import 'package:exium_rx_app/features/rm/domain/repositories/rm_repository.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_all_colleague_doctors.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_doctors.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_region_rx.dart';
 import 'package:exium_rx_app/features/rm/presentation/bloc/colleague_doctors_bloc.dart';
@@ -147,8 +148,17 @@ void main() {
           designation: 'Medical Information Officer',
           areaName: 'Area 1',
           regionName: 'Region A',
+          rm: ColleagueRm(
+            userId: 'U00002',
+            fullName: 'Rm User',
+            regionName: 'Region A',
+          ),
         ),
-        Colleague(userId: 'U00004', fullName: 'Other Mio'),
+        Colleague(
+          userId: 'U00004',
+          fullName: 'Other Mio',
+          rm: ColleagueRm(userId: 'U00005', fullName: 'Other Rm'),
+        ),
       ]),
     );
     when(
@@ -236,6 +246,11 @@ void main() {
   });
 
   Future<void> pumpApp(WidgetTester tester) async {
+    // A phone's height, so the rows fit under the user's card
+    tester.view
+      ..physicalSize = const Size(800, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final bloc = AuthBloc(
       login: Login(repository),
       restoreSession: RestoreSession(repository),
@@ -272,6 +287,7 @@ void main() {
       createColleagueDoctorsBloc: () =>
           ColleagueDoctorsBloc(GetColleagueDoctors(rm)),
       createColleaguesBloc: () => ColleaguesBloc(GetColleagues(reports)),
+      loadAllColleagueDoctors: GetAllColleagueDoctors(rm).call,
     );
     addTearDown(() {
       router.dispose();
@@ -574,17 +590,74 @@ void main() {
     restoreWith(const Left(SessionExpiredFailure()));
     loginWith(
       const Right(
-        UserEntity(userId: 'U00003', role: 'zm', fullName: 'Zm User'),
+        UserEntity(userId: 'U00003', role: 'sm', fullName: 'Sm User'),
       ),
     );
     await pumpApp(tester);
 
     await submitLogin(tester);
-    expect(find.text('Hello, Zm User'), findsOneWidget);
+    expect(find.text('Hello, Sm User'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
 
     await openProfile(tester);
+    expect(find.text('Sm User'), findsOneWidget);
+  });
+
+  testWidgets('shows a zm the report of an rm\'s colleague', (tester) async {
+    restoreWith(const Left(SessionExpiredFailure()));
+    loginWith(
+      const Right(
+        UserEntity(
+          userId: 'U00006',
+          role: 'zm',
+          fullName: 'Zm User',
+          designation: 'Zonal Manager',
+          areaName: 'Zone North',
+        ),
+      ),
+    );
+    await pumpApp(tester);
+
+    await submitLogin(tester);
+    expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Zm User'), findsOneWidget);
+    expect(find.text('Zonal Manager'), findsOneWidget);
+    expect(find.text('Zone  Zone North'), findsOneWidget);
+    expect(find.text('Select an RM, then a colleague'), findsOneWidget);
+    // No colleague until an rm is chosen
+    expect(
+      find.widgetWithIcon(InputChip, Icons.person_search_outlined),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.widgetWithIcon(InputChip, Icons.supervisor_account_outlined),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Other Rm'), findsOneWidget);
+    await tester.tap(find.text('Rm User'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select a colleague to see their report'), findsOneWidget);
+
+    await tester.tap(
+      find.widgetWithIcon(InputChip, Icons.person_search_outlined),
+    );
+    await tester.pumpAndSettle();
+    // Only the rm's own, one at a time
+    expect(find.text('All colleagues'), findsNothing);
+    expect(find.text('Other Mio'), findsNothing);
+    await tester.tap(find.text('Mio User'));
+    await tester.pumpAndSettle();
+
+    expect(lastColleagueFilter().colleague?.userId, 'U00001');
+    expect(find.text('Download'), findsOneWidget);
+    // Below the profile, the rm, the colleague and the filters
+    await tester.scrollUntilVisible(
+      find.text('Region Doctor'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Region Doctor'), findsOneWidget);
   });
 
   testWidgets('shows why a login failed', (tester) async {
@@ -686,7 +759,8 @@ void main() {
       ),
     );
     await pumpApp(tester);
-    expect(find.text('TU'), findsOneWidget);
+    // In the app bar and the user's card
+    expect(find.text('TU'), findsNWidgets(2));
 
     await openProfile(tester);
     await tester.tap(find.text('Edit profile'));

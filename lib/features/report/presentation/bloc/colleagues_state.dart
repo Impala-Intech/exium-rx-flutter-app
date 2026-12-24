@@ -34,6 +34,20 @@ class ColleaguesState extends Equatable {
     ];
   }
 
+  /// The rms of the colleagues, by name, each once.
+  List<ColleagueRm> get rms {
+    final byId = <String, ColleagueRm>{};
+    for (final colleague in colleagues) {
+      if (colleague.rm case final rm?) byId[rm.userId] = rm;
+    }
+    return byId.values.toList()
+      ..sort((a, b) => a.fullName.compareTo(b.fullName));
+  }
+
+  /// How many colleagues [rm] has.
+  int countOf(ColleagueRm rm) =>
+      colleagues.where((colleague) => colleague.rm?.userId == rm.userId).length;
+
   /// [message] is cleared when it is left out.
   ColleaguesState copyWith({
     ColleaguesStatus? status,

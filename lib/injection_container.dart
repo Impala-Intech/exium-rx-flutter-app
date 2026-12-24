@@ -46,6 +46,7 @@ import 'package:exium_rx_app/features/report/presentation/bloc/month_report_bloc
 import 'package:exium_rx_app/features/rm/data/datasources/rm_remote_data_source.dart';
 import 'package:exium_rx_app/features/rm/data/repositories/rm_repository_impl.dart';
 import 'package:exium_rx_app/features/rm/domain/repositories/rm_repository.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_all_colleague_doctors.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_doctors.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_region_rx.dart';
 import 'package:exium_rx_app/features/rm/presentation/bloc/colleague_doctors_bloc.dart';
@@ -158,6 +159,7 @@ Future<void> init() async {
   sl.registerFactory(() => RegionRxBloc(sl()));
   sl.registerLazySingleton(() => GetColleagueDoctors(sl()));
   sl.registerFactory(() => ColleagueDoctorsBloc(sl()));
+  sl.registerLazySingleton(() => GetAllColleagueDoctors(sl()));
 
   // Update
   final packageInfo = await PackageInfo.fromPlatform();
@@ -217,6 +219,7 @@ Future<void> init() async {
       createRegionRxBloc: () => sl<RegionRxBloc>(),
       createColleagueDoctorsBloc: () => sl<ColleagueDoctorsBloc>(),
       createColleaguesBloc: () => sl<ColleaguesBloc>(),
+      loadAllColleagueDoctors: (filter) => sl<GetAllColleagueDoctors>()(filter),
     ),
   );
 }
