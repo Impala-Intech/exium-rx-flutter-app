@@ -122,17 +122,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder field(int id) => find.descendant(
+    of: find.byKey(ValueKey(id)),
+    matching: find.byType(TextField),
+  );
+  String quantity(WidgetTester tester, int id) =>
+      tester.widget<TextField>(field(id)).controller!.text;
+  Future<void> enter(WidgetTester tester, int id, String number) async {
+    await tester.enterText(field(id), number);
+    await tester.pump();
+  }
+
   testWidgets('shows the doctors with their quantity', (tester) async {
     await pumpPage(tester);
 
     expect(find.text('Doctor 1'), findsOneWidget);
     expect(find.text('Chamber 1, Dhaka'), findsOneWidget);
     expect(find.text('MBBS / Cardiology'), findsNothing);
-    expect(find.text('3 Qty.'), findsOneWidget);
-    expect(find.text('0 Qty.'), findsOneWidget);
+    expect(quantity(tester, 1), '3');
+    expect(quantity(tester, 2), '0');
+    expect(find.text('Entry'), findsNothing);
     expect(find.text("Today's Rx"), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget, reason: 'only the search');
     final date = const DefaultMaterialLocalizations().formatShortMonthDay(
       RxDay.today.date,
     );
@@ -140,25 +150,6 @@ void main() {
     expect(find.text(date), findsOneWidget);
     verify(() => repository.getDayRx(RxDay.today.date)).called(1);
   });
-
-  Finder field(int id) => find.descendant(
-    of: find.byKey(ValueKey(id)),
-    matching: find.byType(TextField),
-  );
-  Finder button(String action, int id) =>
-      find.byTooltip('$action entry for Doctor $id');
-  Future<void> enter(WidgetTester tester, int id, String number) async {
-    await tester.tap(button('Add', id));
-    // Shorter than the save delay, but hides the last snack bar
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.enterText(field(id), number);
-    await tester.pump();
-    await tester.ensureVisible(button('Save', id));
-    await tester.pump();
-    await tester.tap(button('Save', id));
-    await tester.pump();
-  }
 
   Future<void> waitForSave(WidgetTester tester) async {
     await tester.pump(DoctorListBloc.saveDelay);
@@ -173,23 +164,25 @@ void main() {
         return Right(rx(old.id, invocation.namedArguments[#quantity] as int));
       });
 
-  testWidgets('adds entries at once and saves them together', (tester) async {
+  testWidgets('saves once after the last digit', (tester) async {
     acceptUpdates();
     await pumpPage(tester);
 
     await enter(tester, 1, '1');
-    await enter(tester, 1, '2');
-    expect(find.text('6 Qty.'), findsOneWidget);
+    await tester.pump(DoctorListBloc.saveDelay ~/ 2);
+    await enter(tester, 1, '12');
+    await tester.pump(DoctorListBloc.saveDelay ~/ 2);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(quantity(tester, 1), '12');
     expect(find.byIcon(Icons.sync_rounded), findsOneWidget);
-    expect(field(1), findsNothing);
     verifyNever(
       () => repository.updateRx(any(), quantity: any(named: 'quantity')),
     );
 
     await waitForSave(tester);
-    expect(find.text('6 Qty.'), findsOneWidget);
+    expect(quantity(tester, 1), '12');
     expect(find.byIcon(Icons.sync_rounded), findsNothing);
-    verify(() => repository.updateRx(rx(1, 3), quantity: 6)).called(1);
+    verify(() => repository.updateRx(rx(1, 3), quantity: 12)).called(1);
   });
 
   testWidgets('creates the first entry of a doctor', (tester) async {
@@ -203,11 +196,11 @@ void main() {
     await pumpPage(tester);
 
     await enter(tester, 2, '1a2');
-    expect(find.text('12 Qty.'), findsOneWidget);
+    expect(quantity(tester, 2), '12');
     expect(find.text('15'), findsOneWidget, reason: 'the total');
     await waitForSave(tester);
 
-    expect(find.text('12 Qty.'), findsOneWidget);
+    expect(quantity(tester, 2), '12');
     verify(
       () => repository.createRx(
         doctorId: 2,
@@ -217,88 +210,67 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('an empty, zero or deleted entry saves nothing', (tester) async {
+  testWidgets('an emptied field saves nothing', (tester) async {
     await pumpPage(tester);
 
-    await tester.tap(button('Add', 1));
-    await tester.pumpAndSettle();
-    for (final number in ['', '0']) {
-      await tester.enterText(field(1), number);
-      await tester.pump();
-      await tester.tap(button('Save', 1));
-      await waitForSave(tester);
-      expect(field(1), findsOneWidget);
-    }
-    await tester.enterText(field(1), '5');
-    await tester.tap(button('Delete', 1));
+    await enter(tester, 1, '5');
+    await enter(tester, 1, '');
     await waitForSave(tester);
+    expect(quantity(tester, 1), '');
 
-    expect(field(1), findsNothing);
-    expect(find.text('3 Qty.'), findsOneWidget);
+    tester.widget<TextField>(field(1)).focusNode!.unfocus();
+    await tester.pumpAndSettle();
+    expect(quantity(tester, 1), '3');
     verifyNever(
       () => repository.updateRx(any(), quantity: any(named: 'quantity')),
     );
   });
 
-  testWidgets('steps the number of an entry', (tester) async {
+  testWidgets('zero deletes the entry', (tester) async {
+    when(() => repository.deleteRx(any()))
+        .thenAnswer((_) async => const Right(unit));
     await pumpPage(tester);
-    await tester.tap(button('Add', 1));
-    await tester.pumpAndSettle();
-    Future<void> step(String action, String expected) async {
-      await tester.tap(button(action, 1));
-      await tester.pump();
-      expect(tester.widget<TextField>(field(1)).controller!.text, expected);
-    }
 
-    // Nothing to take off an empty field
-    await step('Decrease', '');
-    await step('Increase', '1');
-    await step('Decrease', '1');
-    await tester.enterText(field(1), '9');
-    await tester.pump();
-    await step('Increase', '10');
-    await step('Decrease', '9');
-    expect(tester.widget<TextField>(field(1)).focusNode!.hasFocus, isTrue);
+    await enter(tester, 1, '0');
+    await waitForSave(tester);
+
+    expect(quantity(tester, 1), '0');
+    verify(() => repository.deleteRx(1)).called(1);
   });
 
-  testWidgets('can undo a saved entry', (tester) async {
+  testWidgets('steps the quantity and saves once', (tester) async {
     acceptUpdates();
     await pumpPage(tester);
+    Future<void> step(String action, String expected) async {
+      await tester.tap(find.byTooltip('$action quantity for Doctor 1'));
+      await tester.pump();
+      expect(quantity(tester, 1), expected);
+    }
 
-    await enter(tester, 1, '5');
+    await step('Increase', '4');
+    await step('Increase', '5');
+    await step('Increase', '6');
+    await step('Decrease', '5');
     await waitForSave(tester);
-    expect(find.text('8 Qty.'), findsOneWidget);
-    await tester.tap(find.text('Undo'));
-    await waitForSave(tester);
+    verify(() => repository.updateRx(rx(1, 3), quantity: 5)).called(1);
 
-    expect(find.text('3 Qty.'), findsOneWidget);
-    verify(() => repository.updateRx(rx(1, 8), quantity: 3)).called(1);
+    // Zero can't go lower
+    await tester.tap(find.byTooltip('Decrease quantity for Doctor 2'));
+    await waitForSave(tester);
+    expect(quantity(tester, 2), '0');
+    verifyNever(
+      () => repository.updateRx(any(), quantity: any(named: 'quantity')),
+    );
   });
 
-  testWidgets('keeps a typed number while scrolling', (tester) async {
-    when(() => repository.getDoctors(any())).thenAnswer(
-      (_) async => Right(
-        DoctorPage(
-          doctors: [for (var i = 1; i <= 40; i++) doctor(i)],
-          hasNext: false,
-        ),
-      ),
-    );
+  testWidgets('selects the quantity when tapped', (tester) async {
     await pumpPage(tester);
-    await tester.tap(button('Add', 1));
-    await tester.pumpAndSettle();
-    await tester.enterText(field(1), '7');
-
-    final list = find.byType(CustomScrollView);
-    await tester.drag(list, const Offset(0, -2500));
-    await tester.pumpAndSettle();
-    expect(find.text('Doctor 1').hitTestable(), findsNothing);
-    await tester.drag(list, const Offset(0, 2500));
+    await tester.tap(field(1));
     await tester.pumpAndSettle();
 
     expect(
-      find.descendant(of: field(1), matching: find.text('7')),
-      findsOneWidget,
+      tester.widget<TextField>(field(1)).controller!.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 1),
     );
   });
 
@@ -311,26 +283,26 @@ void main() {
     when(() => repository.getDayRx(any()))
         .thenAnswer((_) async => const Left(NetworkFailure()));
 
-    await enter(tester, 1, '1');
+    await enter(tester, 1, '4');
     await waitForSave(tester);
-    expect(find.text('3 Qty.'), findsOneWidget);
+    expect(quantity(tester, 1), '3');
     expect(find.text(const NetworkFailure().message), findsOneWidget);
 
     // The failed change did reach the server, so it isn't added twice
     acceptUpdates();
     when(() => repository.getDayRx(any()))
         .thenAnswer((_) async => Right([rx(1, 4)]));
-    await enter(tester, 1, '1');
+    await enter(tester, 1, '4');
     await waitForSave(tester);
-    expect(find.text('4 Qty.'), findsOneWidget);
-    verifyNever(() => repository.updateRx(rx(1, 3), quantity: 5));
+    expect(quantity(tester, 1), '4');
+    verify(() => repository.updateRx(rx(1, 3), quantity: 4)).called(1);
   });
 
   testWidgets('saves to the old day before the day changes', (tester) async {
     acceptUpdates();
     await pumpPage(tester);
 
-    await enter(tester, 1, '1');
+    await enter(tester, 1, '4');
     await tester.tap(find.text('Today'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Yesterday').last);
@@ -352,7 +324,7 @@ void main() {
     await tester.tap(find.text('Yesterday').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('9 Qty.'), findsOneWidget);
+    expect(quantity(tester, 1), '9');
     verify(() => repository.getDoctors(any())).called(1);
   });
 
@@ -460,17 +432,18 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
 
+    acceptUpdates();
     // Fails when something overflows
     await pumpPage(tester);
     await tester.scrollUntilVisible(
-      button('Add', 1),
+      field(1),
       100,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.ensureVisible(button('Add', 1));
+    await tester.ensureVisible(field(1));
     await tester.pumpAndSettle();
-    await tester.tap(button('Add', 1));
-    await tester.pumpAndSettle();
-    expect(field(1), findsOneWidget);
+    await enter(tester, 1, '999999');
+    await waitForSave(tester);
+    expect(quantity(tester, 1), '999999');
   });
 }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/core/router/router.dart';
@@ -7,7 +6,6 @@ import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/core/widgets/main_app_bar.dart';
 import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
-import 'package:exium_rx_app/features/doctor/domain/entity/rx_day.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/create_doctor_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/doctor_details.dart';
@@ -69,44 +67,7 @@ class DoctorListPage extends StatelessWidget {
     );
     if (openRxHistory != true || !context.mounted) return;
 
-    // Its undo is for this page
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     unawaited(context.push(AppRoutes.doctorRxHistory(doctor), extra: doctor));
-  }
-
-  void _addEntry(BuildContext context, DoctorEntity doctor, int added) {
-    final bloc = context.read<DoctorListBloc>();
-    void change(int by) {
-      if (bloc.isClosed) return;
-      final quantity = bloc.state.quantityOf(doctor.id);
-      if (quantity == null) return;
-      bloc.add(
-        DoctorListQuantityChanged(
-          doctorId: doctor.id,
-          quantity: math.max(0, quantity + by),
-        ),
-      );
-    }
-
-    change(added);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Adding $added for ${doctor.fullName}'),
-          persist: false,
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => change(-added),
-          ),
-        ),
-      );
-  }
-
-  void _changeDay(BuildContext context, RxDay day) {
-    // Its undo is for the other day
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    context.read<DoctorListBloc>().add(DoctorListDayChanged(day));
   }
 
   @override
@@ -151,7 +112,9 @@ class DoctorListPage extends StatelessWidget {
                     ),
                     header: DoctorTableHeader(
                       day: state.day,
-                      onDayChanged: (day) => _changeDay(context, day),
+                      onDayChanged: (day) => context.read<DoctorListBloc>().add(
+                        DoctorListDayChanged(day),
+                      ),
                     ),
                     rows: _rows(context, state),
                   ),
@@ -209,11 +172,12 @@ class DoctorListPage extends StatelessWidget {
           key: ValueKey(doctor.id),
           number: index + 1,
           doctor: doctor,
-          day: state.day,
           quantity: state.quantityOf(doctor.id),
           isSaving: state.drafts.containsKey(doctor.id),
           onOpen: () => _openDoctor(context, doctor),
-          onEntryAdded: (added) => _addEntry(context, doctor, added),
+          onQuantityChanged: (quantity) => bloc.add(
+            DoctorListQuantityChanged(doctorId: doctor.id, quantity: quantity),
+          ),
         );
       },
     );
