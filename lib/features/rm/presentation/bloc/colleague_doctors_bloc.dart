@@ -1,7 +1,14 @@
+import 'package:dartz/dartz.dart';
 import 'package:equatable/equatable.dart';
+import 'package:exium_rx_app/core/error/failures.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
+import 'package:exium_rx_app/features/doctor/domain/usecases/review_rx.dart';
+import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart'
+    show RxReviewNotice;
 import 'package:exium_rx_app/features/rm/domain/entity/colleague_doctor.dart';
 import 'package:exium_rx_app/features/rm/domain/entity/region_rx.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_doctors.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_today.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_region_rx.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -10,15 +17,29 @@ part 'colleague_doctors_state.dart';
 
 class ColleagueDoctorsBloc
     extends Bloc<ColleagueDoctorsEvent, ColleagueDoctorsState> {
-  ColleagueDoctorsBloc(this._getColleagueDoctors)
-    : super(const ColleagueDoctorsState()) {
+  ColleagueDoctorsBloc({
+    required this._getColleagueDoctors,
+    required this._getColleagueToday,
+    required this._reviewRx,
+  }) : super(const ColleagueDoctorsState()) {
     on<ColleagueDoctorsRequested>(_onRequested);
     on<ColleagueDoctorsNextPageRequested>(_onNextPageRequested);
+    on<ColleagueDoctorsSelectionToggled>(_onSelectionToggled);
+    on<ColleagueDoctorsAllSelectionToggled>(_onAllSelectionToggled);
+    on<ColleagueDoctorsSelectionCleared>(
+      (event, emit) => emit(state.copyWith(selected: const {})),
+    );
+    on<ColleagueDoctorsApproved>(_onApproved);
   }
 
   static const _pageSize = 20;
 
+  /// The most entries the API reviews at once.
+  static const _maxReviewed = 100;
+
   final GetColleagueDoctors _getColleagueDoctors;
+  final GetColleagueToday _getColleagueToday;
+  final ReviewRx _reviewRx;
 
   // Events run side by side. A response is dropped when the list was
   // requested again in the meantime.
@@ -32,31 +53,61 @@ class ColleagueDoctorsBloc
     final request = ++_request;
     _isLoadingNextPage = false;
     final filter = event.filter ?? state.filter;
+    final colleague = filter.colleague?.colleague;
+    // The rest of the filter doesn't change them
+    final today = filter.colleague == state.filter.colleague
+        ? state.today
+        : null;
+    final loadsToday =
+        colleague != null && (today == null || event.filter == null);
     emit(
       filter == state.filter
           ? state.copyWith(status: ColleagueDoctorsStatus.loading)
           // Without the doctors, because they are for the other filter
-          : ColleagueDoctorsState(filter: filter),
+          : ColleagueDoctorsState(
+              filter: filter,
+              today: today,
+              approving: state.approving,
+            ),
     );
 
-    final result = await _getColleagueDoctors(_params(1));
+    final (todayResult, result) = await (
+      loadsToday
+          ? _getColleagueToday(colleague)
+          : Future<Either<Failure, ColleagueToday?>>.value(Right(today)),
+      _getColleagueDoctors(_params(1)),
+    ).wait;
     if (request != _request) return;
     emit(
-      result.fold(
-        (failure) => state.copyWith(
-          status: ColleagueDoctorsStatus.failed,
-          message: failure.message,
-        ),
-        (page) => ColleagueDoctorsState(
-          status: ColleagueDoctorsStatus.loaded,
-          filter: filter,
-          doctors: page.doctors,
-          hasNext: page.hasNext,
-          totalCount: page.totalCount,
+      todayResult.fold(
+        _failed,
+        (today) => result.fold(
+          _failed,
+          (page) => ColleagueDoctorsState(
+            status: ColleagueDoctorsStatus.loaded,
+            filter: filter,
+            doctors: page.doctors,
+            hasNext: page.hasNext,
+            totalCount: page.totalCount,
+            today: today,
+            // Those that still have pending entries stay selected
+            selected: {
+              for (final doctor in page.doctors)
+                if (doctor.pending.isNotEmpty &&
+                    state.selected.contains(doctor.doctorId))
+                  doctor.doctorId,
+            },
+            approving: state.approving,
+          ),
         ),
       ),
     );
   }
+
+  ColleagueDoctorsState _failed(Failure failure) => state.copyWith(
+    status: ColleagueDoctorsStatus.failed,
+    message: failure.message,
+  );
 
   RegionRxParams _params(int page) =>
       RegionRxParams(filter: state.filter, page: page, size: _pageSize);
@@ -89,5 +140,90 @@ class ColleagueDoctorsBloc
         ),
       ),
     );
+  }
+
+  void _onSelectionToggled(
+    ColleagueDoctorsSelectionToggled event,
+    Emitter<ColleagueDoctorsState> emit,
+  ) {
+    final id = event.doctorId;
+    if (!state.selectable.any((doctor) => doctor.doctorId == id)) return;
+    final selected = {...state.selected};
+    if (!selected.remove(id)) selected.add(id);
+    emit(state.copyWith(selected: selected));
+  }
+
+  void _onAllSelectionToggled(
+    ColleagueDoctorsAllSelectionToggled event,
+    Emitter<ColleagueDoctorsState> emit,
+  ) {
+    final all = {for (final doctor in state.selectable) doctor.doctorId};
+    emit(
+      state.copyWith(
+        selected: state.selected.containsAll(all) ? const {} : all,
+      ),
+    );
+  }
+
+  Future<void> _onApproved(
+    ColleagueDoctorsApproved event,
+    Emitter<ColleagueDoctorsState> emit,
+  ) async {
+    final doctors = state.selectable
+        .where((doctor) => event.doctorIds.contains(doctor.doctorId))
+        .toList();
+    if (doctors.isEmpty) return;
+    final doctorIds = {for (final doctor in doctors) doctor.doctorId};
+    final ids = [
+      for (final doctor in doctors)
+        for (final rx in doctor.pending) rx.id,
+    ];
+    emit(state.copyWith(approving: {...state.approving, ...doctorIds}));
+
+    final approved = <int>{};
+    Failure? failure;
+    for (
+      var start = 0;
+      start < ids.length && failure == null;
+      start += _maxReviewed
+    ) {
+      final some = ids.skip(start).take(_maxReviewed).toList();
+      final result = await _reviewRx(
+        ReviewRxParams(ids: some, status: RxStatus.approved),
+      );
+      result.fold((error) => failure = error, (_) => approved.addAll(some));
+    }
+
+    final count = approved.length;
+    emit(
+      state.copyWith(
+        doctors: [
+          for (final doctor in state.doctors) doctor.withApproved(approved),
+        ],
+        // After a failure they stay selected, to try again
+        selected: failure == null
+            ? state.selected.difference(doctorIds)
+            : state.selected,
+        approving: state.approving.difference(doctorIds),
+        notice: switch (failure) {
+          null => RxReviewNotice(
+            count == 1 ? 'Rx entry approved' : '$count Rx entries approved',
+          ),
+          final error => RxReviewNotice(
+            count == 0
+                ? error.message
+                : 'Only $count of ${ids.length} approved. ${error.message}',
+            failed: true,
+          ),
+        },
+      ),
+    );
+    // The approved ones no longer match the filter, or the list that is
+    // loading may be from before the approval
+    if (count > 0 &&
+        (state.filter.status == RxStatus.pending ||
+            state.status == ColleagueDoctorsStatus.loading)) {
+      add(const ColleagueDoctorsRequested());
+    }
   }
 }

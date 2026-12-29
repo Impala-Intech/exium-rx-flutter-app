@@ -44,6 +44,10 @@ class RxHistoryPage extends StatelessWidget {
         .where((rx) => !state.reviewing.contains(rx.id))
         .toList();
     final selectedCount = state.selected.length;
+    final selected = [
+      for (final rx in state.entries)
+        if (state.selected.contains(rx.id)) rx,
+    ];
 
     return BlocListener<RxHistoryBloc, RxHistoryState>(
       listenWhen: (previous, current) =>
@@ -92,15 +96,14 @@ class RxHistoryPage extends StatelessWidget {
               : null,
         ),
         rows: _rows(context, state, canReview: canReview),
-        bottomBar: canReview && selectedCount > 0
+        bottomBar: canReview && selected.isNotEmpty
             ? RxReviewBar(
-                entries: [
-                  for (final rx in state.entries)
-                    if (state.selected.contains(rx.id)) rx,
-                ],
+                count: selected.length,
+                quantity: selected.totalQuantity,
                 busy: state.selected.any(state.reviewing.contains),
-                onReviewed: (ids, status) =>
-                    bloc.add(RxHistoryReviewed(ids, status)),
+                onReviewed: (status) => bloc.add(
+                  RxHistoryReviewed([for (final rx in selected) rx.id], status),
+                ),
                 onCleared: () => bloc.add(const RxHistorySelectionCleared()),
               )
             : null,

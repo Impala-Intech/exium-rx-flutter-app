@@ -19,6 +19,19 @@ class ColleagueDoctorsState extends Equatable {
   /// The doctors that match the filter, on all pages.
   final int totalCount;
 
+  /// Today's counts of the chosen colleague, whatever the rest of the filter.
+  /// Null while they load, and for all colleagues at once.
+  final ColleagueToday? today;
+
+  /// The ids of the doctors selected to approve together.
+  final Set<int> selected;
+
+  /// The ids of the doctors whose approval is being saved.
+  final Set<int> approving;
+
+  /// Cleared when it is left out of [copyWith].
+  final RxReviewNotice? notice;
+
   const ColleagueDoctorsState({
     this.status = ColleagueDoctorsStatus.loading,
     this.filter = const RegionRxFilter(),
@@ -28,9 +41,19 @@ class ColleagueDoctorsState extends Equatable {
     this.hasNext = false,
     this.nextPageFailed = false,
     this.totalCount = 0,
+    this.today,
+    this.selected = const {},
+    this.approving = const {},
+    this.notice,
   });
 
-  /// [message] is cleared when it is left out.
+  /// The doctors with entries to approve.
+  Iterable<ColleagueDoctor> get selectable => doctors.where(
+    (doctor) =>
+        doctor.pending.isNotEmpty && !approving.contains(doctor.doctorId),
+  );
+
+  /// [message] and [notice] are cleared when they are left out.
   ColleagueDoctorsState copyWith({
     ColleagueDoctorsStatus? status,
     String? message,
@@ -39,6 +62,9 @@ class ColleagueDoctorsState extends Equatable {
     bool? hasNext,
     bool? nextPageFailed,
     int? totalCount,
+    Set<int>? selected,
+    Set<int>? approving,
+    RxReviewNotice? notice,
   }) => ColleagueDoctorsState(
     status: status ?? this.status,
     filter: filter,
@@ -48,6 +74,10 @@ class ColleagueDoctorsState extends Equatable {
     hasNext: hasNext ?? this.hasNext,
     nextPageFailed: nextPageFailed ?? this.nextPageFailed,
     totalCount: totalCount ?? this.totalCount,
+    today: today,
+    selected: selected ?? this.selected,
+    approving: approving ?? this.approving,
+    notice: notice,
   );
 
   @override
@@ -60,5 +90,9 @@ class ColleagueDoctorsState extends Equatable {
     hasNext,
     nextPageFailed,
     totalCount,
+    today,
+    selected,
+    approving,
+    notice,
   ];
 }

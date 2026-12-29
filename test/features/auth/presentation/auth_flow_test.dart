@@ -38,6 +38,7 @@ import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_picker_blo
 import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_summary.dart';
 import 'package:exium_rx_app/features/report/domain/entity/colleague.dart';
 import 'package:exium_rx_app/features/report/domain/entity/month_report.dart';
 import 'package:exium_rx_app/features/report/domain/repositories/report_repository.dart';
@@ -50,6 +51,7 @@ import 'package:exium_rx_app/features/rm/domain/entity/region_rx.dart';
 import 'package:exium_rx_app/features/rm/domain/repositories/rm_repository.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_all_colleague_doctors.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_doctors.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_today.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_region_rx.dart';
 import 'package:exium_rx_app/features/rm/presentation/bloc/colleague_doctors_bloc.dart';
 import 'package:exium_rx_app/features/rm/presentation/bloc/region_rx_bloc.dart';
@@ -91,6 +93,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const QueryParams(page: 1, size: 1));
     registerFallbackValue(DateTime(2026));
+    registerFallbackValue(RxStatus.pending);
     registerFallbackValue(const RegionRxFilter());
     registerFallbackValue(
       const ProfileInput(fullName: '', designation: '', email: '', mobile: ''),
@@ -284,8 +287,11 @@ void main() {
           ),
       createDoctorPickerBloc: () => DoctorPickerBloc(GetDoctors(doctors)),
       createRegionRxBloc: () => RegionRxBloc(GetRegionRx(rm)),
-      createColleagueDoctorsBloc: () =>
-          ColleagueDoctorsBloc(GetColleagueDoctors(rm)),
+      createColleagueDoctorsBloc: () => ColleagueDoctorsBloc(
+        getColleagueDoctors: GetColleagueDoctors(rm),
+        getColleagueToday: GetColleagueToday(GetAllColleagueDoctors(rm)),
+        reviewRx: ReviewRx(doctors),
+      ),
       createColleaguesBloc: () => ColleaguesBloc(GetColleagues(reports)),
       loadAllColleagueDoctors: GetAllColleagueDoctors(rm).call,
     );
@@ -442,8 +448,52 @@ void main() {
     expect(find.text('0 Qty.'), findsOneWidget);
     expect(find.text('2 doctors'), findsOneWidget);
     expect(lastColleagueFilter().colleague?.userId, isNull);
+    // Only for one colleague
+    expect(find.byType(RxSummary), findsNothing);
 
+    // Less today than in the report of all dates
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    when(
+      () => rm.getColleagueDoctors(
+        any(
+          that: isA<RegionRxFilter>()
+              .having((f) => f.from, 'from', today)
+              .having((f) => f.to, 'to', today)
+              .having((f) => f.colleague?.userId, 'userId', 'U00001'),
+        ),
+        page: any(named: 'page'),
+        size: any(named: 'size'),
+      ),
+    ).thenAnswer(
+      (_) async => const Right(
+        ColleagueDoctorsPage(
+          doctors: [
+            ColleagueDoctor(
+              doctorId: 1,
+              doctorName: 'Region Doctor',
+              quantity: 5,
+              entries: 1,
+            ),
+            ColleagueDoctor(
+              doctorId: 3,
+              doctorName: 'Quiet Doctor',
+              quantity: 0,
+              entries: 0,
+            ),
+          ],
+          hasNext: false,
+          totalCount: 2,
+        ),
+      ),
+    );
     await pickColleague(tester, 'Mio User');
+    Finder inSummary(String text) =>
+        find.descendant(of: find.byType(RxSummary), matching: find.text(text));
+    expect(inSummary("Today's Rx"), findsOneWidget);
+    expect(inSummary('5'), findsOneWidget);
+    expect(inSummary('Doctors with Rx'), findsOneWidget);
+    expect(inSummary('1'), findsOneWidget);
     expect(
       find.text('Designation  Medical Information Officer', findRichText: true),
       findsOneWidget,
@@ -462,6 +512,137 @@ void main() {
         any(that: isA<QueryParams>().having((p) => p.doctorId, 'doctorId', 1)),
       ),
     ).called(1);
+  });
+
+  void stubPendingDoctors() =>
+      when(
+        () => rm.getColleagueDoctors(
+          any(),
+          page: any(named: 'page'),
+          size: any(named: 'size'),
+        ),
+      ).thenAnswer(
+        (_) async => const Right(
+          ColleagueDoctorsPage(
+            doctors: [
+              ColleagueDoctor(
+                doctorId: 1,
+                doctorName: 'First Doctor',
+                quantity: 7,
+                entries: 2,
+                statuses: {RxStatus.pending},
+                pending: [(id: 11, quantity: 3), (id: 12, quantity: 4)],
+              ),
+              ColleagueDoctor(
+                doctorId: 2,
+                doctorName: 'Second Doctor',
+                quantity: 2,
+                entries: 1,
+                statuses: {RxStatus.pending},
+                pending: [(id: 21, quantity: 2)],
+              ),
+              ColleagueDoctor(
+                doctorId: 3,
+                doctorName: 'Done Doctor',
+                quantity: 1,
+                entries: 1,
+                statuses: {RxStatus.approved},
+              ),
+            ],
+            hasNext: false,
+            totalCount: 3,
+          ),
+        ),
+      );
+
+  testWidgets('an rm approves the entries of today by doctor', (tester) async {
+    restoreWith(const Right(rmUser));
+    stubPendingDoctors();
+    when(() => doctors.setRxStatus(any(), RxStatus.approved))
+        .thenAnswer((_) async => const Right([]));
+    await pumpApp(tester);
+    tester.view.physicalSize = const Size(360, 1400);
+    await pickColleague(tester, 'All colleagues');
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final filter = lastColleagueFilter();
+    expect((filter.from, filter.to), (today, today));
+
+    // A checkbox for the header and the two doctors with pending entries
+    expect(find.byType(Checkbox), findsNWidgets(3));
+    expect(find.text('Approve'), findsNWidgets(2));
+    expect(find.text('Approved'), findsOneWidget);
+
+    // One entry is approved at once
+    await tester.tap(find.text('Approve').last);
+    await tester.pumpAndSettle();
+    verify(() => doctors.setRxStatus([21], RxStatus.approved)).called(1);
+    expect(find.text('Approved'), findsNWidgets(2));
+    expect(find.text('Rx entry approved'), findsOneWidget);
+
+    // Several are confirmed first
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+    expect(find.text('Approve 2 Rx entries?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    verifyNever(() => doctors.setRxStatus([11, 12], RxStatus.approved));
+  });
+
+  testWidgets('an rm approves the selected doctors together', (tester) async {
+    restoreWith(const Right(rmUser));
+    stubPendingDoctors();
+    var result = const Left<Failure, List<RxEntity>>(
+      ServerFailure('Try later'),
+    ) as Either<Failure, List<RxEntity>>;
+    when(() => doctors.setRxStatus(any(), RxStatus.approved))
+        .thenAnswer((_) async => result);
+    await pumpApp(tester);
+    await pickColleague(tester, 'All colleagues');
+
+    Future<void> approveSelected() async {
+      // The one in the bar, then the one in the dialog
+      await tester.tap(find.text('Approve').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Approve 3 Rx entries?'), findsOneWidget);
+      await tester.tap(find.text('Approve').last);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    expect(find.text('2 doctors selected'), findsOneWidget);
+    expect(find.text('Reject'), findsNothing);
+
+    // They stay selected when it fails
+    await approveSelected();
+    expect(find.text('Try later'), findsOneWidget);
+    expect(find.text('2 doctors selected'), findsOneWidget);
+
+    result = const Right([]);
+    ScaffoldMessenger.of(tester.element(find.text('First Doctor')))
+        .removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await approveSelected();
+    verify(() => doctors.setRxStatus([11, 12, 21], RxStatus.approved))
+        .called(2);
+    expect(find.text('Approved'), findsNWidgets(3));
+    expect(find.text('2 doctors selected'), findsNothing);
+  });
+
+  testWidgets('shows only the status outside the last 7 days', (tester) async {
+    restoreWith(const Right(rmUser));
+    stubPendingDoctors();
+    await pumpApp(tester);
+    await pickColleague(tester, 'All colleagues');
+
+    await tester.tap(find.byTooltip('Show all dates'));
+    await tester.pumpAndSettle();
+    expect(find.text('Approve'), findsNothing);
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.text('Pending'), findsNWidgets(2));
+    expect(find.text('Approved'), findsOneWidget);
   });
 
   testWidgets('searches the colleagues of an rm', (tester) async {

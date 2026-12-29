@@ -6,8 +6,9 @@ import 'package:material_ui/material_ui.dart';
 const _quantityWidth = 112.0;
 
 /// A checkbox that fits the number cell of [TableCells].
-class _RowCheckbox extends StatelessWidget {
-  const _RowCheckbox({
+class RxRowCheckbox extends StatelessWidget {
+  const RxRowCheckbox({
+    super.key,
     required this.value,
     required this.onChanged,
     required this.semanticLabel,
@@ -46,7 +47,7 @@ class RxTableHeader extends StatelessWidget {
     return TableCells(
       number: selectAll == null
           ? Text('#', style: style)
-          : _RowCheckbox(
+          : RxRowCheckbox(
               value: selectAll.value,
               onChanged: selectAll.onChanged,
               semanticLabel: 'Select all pending entries',
@@ -113,7 +114,7 @@ class RxTableRow extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text('$number', style: text.bodyMedium),
               )
-            : _RowCheckbox(
+            : RxRowCheckbox(
                 value: review.selected,
                 onChanged: review.busy ? null : review.onSelected,
                 semanticLabel: 'Select entry $number',

@@ -4,6 +4,7 @@ import 'package:exium_rx_app/core/error/expections.dart';
 import 'package:exium_rx_app/core/network/dio_error_mapper.dart';
 import 'package:exium_rx_app/features/doctor/data/datasources/doctor_remote_data_source.dart';
 import 'package:exium_rx_app/features/doctor/data/models/rx_model.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
 import 'package:exium_rx_app/features/rm/domain/entity/colleague_doctor.dart';
 import 'package:exium_rx_app/features/rm/domain/entity/region_rx.dart';
 
@@ -97,6 +98,16 @@ class RmRemoteDataSourceImpl implements RmRemoteDataSource {
               areaName: (row['doctor'] as Map)['area_name'] as String?,
               quantity: row['quantity'] as int,
               entries: row['entries'] as int,
+              // An older API leaves out both
+              statuses: {
+                for (final status in row['statuses'] as List? ?? const [])
+                  ?RxStatus.values.asNameMap()[status],
+              },
+              pending: [
+                for (final rx
+                    in (row['pending'] as List? ?? const []).cast<Map>())
+                  (id: rx['id'] as int, quantity: rx['quantity'] as int),
+              ],
             ),
         ],
         hasNext: pagination['has_next'] as bool,

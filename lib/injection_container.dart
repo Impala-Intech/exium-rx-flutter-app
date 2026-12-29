@@ -48,6 +48,7 @@ import 'package:exium_rx_app/features/rm/data/repositories/rm_repository_impl.da
 import 'package:exium_rx_app/features/rm/domain/repositories/rm_repository.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_all_colleague_doctors.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_doctors.dart';
+import 'package:exium_rx_app/features/rm/domain/usecases/get_colleague_today.dart';
 import 'package:exium_rx_app/features/rm/domain/usecases/get_region_rx.dart';
 import 'package:exium_rx_app/features/rm/presentation/bloc/colleague_doctors_bloc.dart';
 import 'package:exium_rx_app/features/rm/presentation/bloc/region_rx_bloc.dart';
@@ -158,8 +159,15 @@ Future<void> init() async {
   sl.registerLazySingleton(() => GetRegionRx(sl()));
   sl.registerFactory(() => RegionRxBloc(sl()));
   sl.registerLazySingleton(() => GetColleagueDoctors(sl()));
-  sl.registerFactory(() => ColleagueDoctorsBloc(sl()));
   sl.registerLazySingleton(() => GetAllColleagueDoctors(sl()));
+  sl.registerLazySingleton(() => GetColleagueToday(sl()));
+  sl.registerFactory(
+    () => ColleagueDoctorsBloc(
+      getColleagueDoctors: sl(),
+      getColleagueToday: sl(),
+      reviewRx: sl(),
+    ),
+  );
 
   // Update
   final packageInfo = await PackageInfo.fromPlatform();

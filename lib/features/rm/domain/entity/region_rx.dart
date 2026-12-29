@@ -31,6 +31,14 @@ class RegionRxFilter extends Equatable {
   /// Whether the search, status and dates are all left out.
   bool get isEmpty => search.isEmpty && status == null && from == null;
 
+  /// Whether all of the dates are today or in the 6 days before it.
+  bool get isWithinLastWeek {
+    final from = this.from;
+    if (from == null) return false;
+    final now = DateTime.now();
+    return !from.isBefore(DateTime(now.year, now.month, now.day - 6));
+  }
+
   RegionRxFilter withSearch(String search) => _copy(search: search);
 
   RegionRxFilter withStatus(RxStatus? status) => _copy(status: () => status);

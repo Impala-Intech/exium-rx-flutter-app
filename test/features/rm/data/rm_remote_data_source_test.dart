@@ -120,6 +120,10 @@ void main() {
               'doctor_id': 1,
               'quantity': 9,
               'entries': 3,
+              'statuses': ['pending', 'approved'],
+              'pending': [
+                {'id': 8, 'quantity': 4},
+              ],
               'doctor': {
                 'full_name': 'Test Doctor',
                 'dr_master_id': 'M1',
@@ -157,7 +161,11 @@ void main() {
 
     expect(page.totalCount, 2);
     expect(page.doctors.first.areaName, 'Area A');
+    expect(page.doctors.first.statuses, {RxStatus.pending, RxStatus.approved});
+    expect(page.doctors.first.pending, [(id: 8, quantity: 4)]);
     expect(page.doctors.last.quantity, 0);
+    // Left out by an older API
+    expect(page.doctors.last.pending, isEmpty);
     expect(
       adapter.requests.single.uri.path,
       '/api/v1/doctor-rx/colleague-report',

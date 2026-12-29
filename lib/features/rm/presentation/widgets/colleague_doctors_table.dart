@@ -1,5 +1,7 @@
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/list_status.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_table.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/table_layout.dart';
 import 'package:exium_rx_app/features/rm/domain/entity/colleague_doctor.dart';
 import 'package:exium_rx_app/features/rm/presentation/bloc/colleague_doctors_bloc.dart';
@@ -8,15 +10,27 @@ import 'package:material_ui/material_ui.dart';
 const _quantityWidth = 112.0;
 
 class ColleagueDoctorsHeader extends StatelessWidget {
-  const ColleagueDoctorsHeader({super.key});
+  const ColleagueDoctorsHeader({super.key, this.selectAll});
+
+  /// In place of the "#": whether all the doctors with pending entries are
+  /// selected, null when some of them are, and what selects or unselects them
+  /// all. Leave it out when the entries can't be approved.
+  final ({bool? value, VoidCallback? onChanged})? selectAll;
 
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(fontWeight: FontWeight.w600);
+    final selectAll = this.selectAll;
 
     return TableCells(
-      number: Text('#', style: style),
+      number: selectAll == null
+          ? Text('#', style: style)
+          : RxRowCheckbox(
+              value: selectAll.value,
+              onChanged: selectAll.onChanged,
+              semanticLabel: 'Select all doctors with pending entries',
+            ),
       main: Text('Doctor', style: style),
       others: [
         (
@@ -28,18 +42,41 @@ class ColleagueDoctorsHeader extends StatelessWidget {
   }
 }
 
-/// A doctor with their total and how many entries make it up.
+/// How the pending entries of a doctor are approved.
+class DoctorApproval {
+  const DoctorApproval({
+    required this.selected,
+    required this.busy,
+    required this.onSelected,
+    required this.onApproved,
+  });
+
+  final bool selected;
+
+  /// While the approval is being saved.
+  final bool busy;
+  final VoidCallback onSelected;
+  final VoidCallback onApproved;
+}
+
+/// A doctor with their total, how many entries make it up, and the statuses of
+/// those entries.
 class ColleagueDoctorRow extends StatelessWidget {
   const ColleagueDoctorRow({
     super.key,
     required this.number,
     required this.doctor,
     required this.onOpen,
+    this.approval,
   });
 
   final int number;
   final ColleagueDoctor doctor;
   final VoidCallback onOpen;
+
+  /// A checkbox in place of the number, and a button in place of the statuses.
+  /// Null when there is nothing to approve.
+  final DoctorApproval? approval;
 
   @override
   Widget build(BuildContext context) {
@@ -53,15 +90,26 @@ class ColleagueDoctorRow extends StatelessWidget {
         ? '1 entry'
         : '${doctor.entries} entries';
 
+    final approval = this.approval;
+
     final row = DecoratedBox(
       decoration: BoxDecoration(
+        color: approval?.selected ?? false
+            ? colors.primaryContainer.withValues(alpha: 0.35)
+            : null,
         border: Border(top: BorderSide(color: colors.outlineVariant)),
       ),
       child: TableCells(
-        number: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text('$number', style: text.bodyMedium),
-        ),
+        number: approval == null
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('$number', style: text.bodyMedium),
+              )
+            : RxRowCheckbox(
+                value: approval.selected,
+                onChanged: approval.busy ? null : approval.onSelected,
+                semanticLabel: 'Select ${doctor.doctorName}',
+              ),
         main: Row(
           children: [
             Expanded(
@@ -100,6 +148,18 @@ class ColleagueDoctorRow extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(entries, textAlign: TextAlign.center, style: muted),
+                if (approval != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  _ApproveButton(approval),
+                ] else
+                  for (final status in RxStatus.values)
+                    if (doctor.statuses.contains(status)) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: RxStatusBadge(status),
+                      ),
+                    ],
               ],
             ),
           ),
@@ -118,6 +178,36 @@ class ColleagueDoctorRow extends StatelessWidget {
   }
 }
 
+class _ApproveButton extends StatelessWidget {
+  const _ApproveButton(this.approval);
+
+  final DoctorApproval approval;
+
+  @override
+  Widget build(BuildContext context) {
+    if (approval.busy) {
+      return const SizedBox.square(
+        dimension: 32,
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.sm),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+
+    return FilledButton(
+      onPressed: approval.onApproved,
+      style: FilledButton.styleFrom(
+        // The theme's is too large for a cell
+        minimumSize: const Size(64, 32),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        textStyle: Theme.of(context).textTheme.labelMedium,
+      ),
+      child: const Text('Approve'),
+    );
+  }
+}
+
 /// A sliver with the rows of a [ColleagueDoctorsBloc]'s doctors, or why there
 /// are none. Loads the next page when the end is scrolled into view.
 class ColleagueDoctorsRows extends StatelessWidget {
@@ -128,6 +218,7 @@ class ColleagueDoctorsRows extends StatelessWidget {
     required this.onRetry,
     required this.onNextPage,
     required this.onOpen,
+    required this.approvalOf,
   });
 
   final ColleagueDoctorsState state;
@@ -137,6 +228,9 @@ class ColleagueDoctorsRows extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onNextPage;
   final ValueChanged<ColleagueDoctor> onOpen;
+
+  /// Null for a doctor with nothing to approve.
+  final DoctorApproval? Function(ColleagueDoctor doctor) approvalOf;
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +259,7 @@ class ColleagueDoctorsRows extends StatelessWidget {
             number: index + 1,
             doctor: doctor,
             onOpen: () => onOpen(doctor),
+            approval: approvalOf(doctor),
           );
         }
         return state.nextPageFailed

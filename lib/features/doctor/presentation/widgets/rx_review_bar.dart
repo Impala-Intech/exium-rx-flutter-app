@@ -6,35 +6,45 @@ import 'package:material_ui/material_ui.dart';
 class RxReviewBar extends StatelessWidget {
   const RxReviewBar({
     super.key,
-    required this.entries,
+    required this.count,
+    required this.quantity,
+    this.label,
+    this.canReject = true,
     required this.busy,
     required this.onReviewed,
     required this.onCleared,
   });
 
-  /// The selected entries. Not empty.
-  final List<RxEntity> entries;
+  /// How many entries are selected. Not 0.
+  final int count;
+
+  /// Their total.
+  final int quantity;
+
+  /// What is selected. Null shows the [count].
+  final String? label;
+  final bool canReject;
 
   /// While the review of some of them is being saved.
   final bool busy;
-  final void Function(List<int> ids, RxStatus status) onReviewed;
+  final ValueChanged<RxStatus> onReviewed;
   final VoidCallback onCleared;
 
   Future<void> _review(BuildContext context, RxStatus status) async {
     final confirmed = await showRxReviewDialog(
       context,
-      entries: entries,
+      count: count,
+      quantity: quantity,
       status: status,
     );
     if (confirmed != true) return;
-    onReviewed([for (final rx in entries) rx.id], status);
+    onReviewed(status);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final count = entries.length;
 
     return Material(
       color: colors.surfaceContainer,
@@ -61,7 +71,7 @@ class RxReviewBar extends StatelessWidget {
                   ),
                   Expanded(
                     child: Text(
-                      '$count selected',
+                      label ?? '$count selected',
                       style: theme.textTheme.titleSmall,
                     ),
                   ),
@@ -71,18 +81,20 @@ class RxReviewBar extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   else ...[
-                    OutlinedButton(
-                      onPressed: () => _review(context, RxStatus.disapproved),
-                      style: OutlinedButton.styleFrom(
-                        // The theme's is as wide as it can be, which is
-                        // infinite in a row
-                        minimumSize: const Size(64, 40),
-                        foregroundColor: colors.error,
-                        side: BorderSide(color: colors.error),
+                    if (canReject) ...[
+                      OutlinedButton(
+                        onPressed: () => _review(context, RxStatus.disapproved),
+                        style: OutlinedButton.styleFrom(
+                          // The theme's is as wide as it can be, which is
+                          // infinite in a row
+                          minimumSize: const Size(64, 40),
+                          foregroundColor: colors.error,
+                          side: BorderSide(color: colors.error),
+                        ),
+                        child: const Text('Reject'),
                       ),
-                      child: const Text('Reject'),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     FilledButton(
                       onPressed: () => _review(context, RxStatus.approved),
                       child: const Text('Approve'),
@@ -101,11 +113,11 @@ class RxReviewBar extends StatelessWidget {
 /// Asks before several entries are approved or rejected. True when confirmed.
 Future<bool?> showRxReviewDialog(
   BuildContext context, {
-  required List<RxEntity> entries,
+  required int count,
+  required int quantity,
   required RxStatus status,
 }) {
   final approve = status == RxStatus.approved;
-  final count = entries.length;
   final noun = count == 1 ? 'Rx entry' : 'Rx entries';
   final verb = approve ? 'Approve' : 'Reject';
 
@@ -120,7 +132,7 @@ Future<bool?> showRxReviewDialog(
         ),
         title: Text('$verb $count $noun?'),
         content: Text(
-          '${entries.totalQuantity} Qty. in total. '
+          '$quantity Qty. in total. '
           "The MIO can't edit ${count == 1 ? 'it' : 'them'} after this.",
         ),
         actions: [

@@ -8,8 +8,13 @@ import 'package:exium_rx_app/core/utils/csv_report.dart';
 import 'package:exium_rx_app/core/widgets/download_report_button.dart';
 import 'package:exium_rx_app/core/widgets/gradient_scaffold.dart';
 import 'package:exium_rx_app/core/widgets/main_app_bar.dart';
+import 'package:exium_rx_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_day.dart';
+import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/filter_button.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/list_status.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_review_bar.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_summary.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/table_layout.dart';
 import 'package:exium_rx_app/features/profile/presentation/widgets/user_info_card.dart';
 import 'package:exium_rx_app/features/report/domain/entity/colleague.dart';
@@ -27,7 +32,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// The rm's home tab: every doctor of one colleague, or of all of them, with
 /// their total Rx, highest first. Includes the doctors without any. Shows
-/// nothing until a colleague is chosen.
+/// nothing until a colleague is chosen. For one colleague, also who they are
+/// and their counts of today. Starts with the entries of today. An rm approves
+/// the pending entries of the last 7 days, by doctor or a selection of them.
 /// Needs a [ColleagueDoctorsBloc] above it.
 class RmHomePage extends StatelessWidget {
   const RmHomePage({
@@ -73,7 +80,12 @@ class RmHomePage extends StatelessWidget {
       scope: scope,
     );
     if (choice == null || bloc.isClosed) return;
-    final filter = bloc.state.filter.withColleague(choice);
+    var filter = bloc.state.filter.withColleague(choice);
+    // The dates can only be changed once a colleague is chosen
+    if (bloc.state.filter.colleague == null) {
+      final today = RxDay.today.date;
+      filter = filter.withDates(today, today);
+    }
     if (filter != bloc.state.filter ||
         bloc.state.status != ColleagueDoctorsStatus.loaded) {
       bloc.add(ColleagueDoctorsRequested(filter: filter));
@@ -138,20 +150,95 @@ class RmHomePage extends StatelessWidget {
     );
   }
 
-  void _openDoctor(BuildContext context, ColleagueDoctor doctor) => unawaited(
-    context.push(
+  Future<void> _openDoctor(
+    BuildContext context,
+    ColleagueDoctor doctor, {
+    required bool canReview,
+  }) async {
+    final bloc = context.read<ColleagueDoctorsBloc>();
+    await context.push(
       AppRoutes.doctorRxHistoryOf(doctor.doctorId, doctor.doctorName),
-    ),
-  );
+    );
+    // Entries may have been reviewed there
+    if (canReview && !bloc.isClosed) {
+      bloc.add(const ColleagueDoctorsRequested());
+    }
+  }
+
+  /// Asks first when it is more than one entry.
+  Future<void> _approve(BuildContext context, ColleagueDoctor doctor) async {
+    final bloc = context.read<ColleagueDoctorsBloc>();
+    if (doctor.pending.length > 1) {
+      final confirmed = await showRxReviewDialog(
+        context,
+        count: doctor.pending.length,
+        quantity: _quantityOf([doctor]),
+        status: RxStatus.approved,
+      );
+      if (confirmed != true || bloc.isClosed) return;
+    }
+    bloc.add(ColleagueDoctorsApproved({doctor.doctorId}));
+  }
+
+  static int _quantityOf(List<ColleagueDoctor> doctors) => doctors
+      .expand((doctor) => doctor.pending)
+      .fold(0, (sum, rx) => sum + rx.quantity);
+
+  void _showNotice(BuildContext context, ColleagueDoctorsState state) {
+    final notice = state.notice!;
+    final colors = Theme.of(context).colorScheme;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(notice.message),
+          backgroundColor: notice.failed ? colors.error : null,
+        ),
+      );
+  }
+
+  Widget _approveBar(
+    ColleagueDoctorsBloc bloc,
+    List<ColleagueDoctor> selected,
+  ) {
+    final ids = {for (final doctor in selected) doctor.doctorId};
+    return RxReviewBar(
+      count: selected.fold(0, (sum, doctor) => sum + doctor.pending.length),
+      quantity: _quantityOf(selected),
+      label: ids.length == 1
+          ? '1 doctor selected'
+          : '${ids.length} doctors selected',
+      canReject: false,
+      busy: ids.any(bloc.state.approving.contains),
+      onReviewed: (_) => bloc.add(ColleagueDoctorsApproved(ids)),
+      onCleared: () => bloc.add(const ColleagueDoctorsSelectionCleared()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final bloc = context.watch<ColleagueDoctorsBloc>();
     final state = bloc.state;
     final colleague = state.filter.colleague;
+    // The API lets an rm review the entries of their region
+    final canReview = context.select(
+      (AuthBloc bloc) => switch (bloc.state) {
+        Authenticated(:final user) => user.isRm,
+        _ => false,
+      },
+    );
+    final canApprove =
+        canReview && colleague != null && state.filter.isWithinLastWeek;
+    final selectable = state.selectable.length;
+    final selected = [
+      if (canApprove)
+        for (final doctor in state.doctors)
+          if (state.selected.contains(doctor.doctorId)) doctor,
+    ];
 
-    return GradientScaffold(
+    final page = GradientScaffold(
       appBar: const MainAppBar(),
+      bottomBar: selected.isEmpty ? null : _approveBar(bloc, selected),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -187,6 +274,13 @@ class RmHomePage extends StatelessWidget {
                       if (colleague?.colleague case final one?) ...[
                         const SizedBox(height: AppSpacing.sm),
                         ColleagueBrief(colleague: one),
+                        const SizedBox(height: AppSpacing.md),
+                        // The same as on the mio's own home page
+                        RxSummary(
+                          day: RxDay.today,
+                          quantity: state.today?.quantity,
+                          doctors: state.today?.doctors,
+                        ),
                       ],
                       if (colleague != null) ...[
                         const SizedBox(height: AppSpacing.md),
@@ -216,7 +310,22 @@ class RmHomePage extends StatelessWidget {
                       ],
                     ],
                   ),
-                  header: const ColleagueDoctorsHeader(),
+                  header: ColleagueDoctorsHeader(
+                    selectAll: canApprove
+                        ? (
+                            value: selected.isEmpty
+                                ? false
+                                : selected.length >= selectable
+                                ? true
+                                : null,
+                            onChanged: selectable == 0
+                                ? null
+                                : () => bloc.add(
+                                    const ColleagueDoctorsAllSelectionToggled(),
+                                  ),
+                          )
+                        : null,
+                  ),
                   rows: colleague == null
                       ? SliverTableStatus(
                           child: ListMessage(
@@ -235,7 +344,27 @@ class RmHomePage extends StatelessWidget {
                           onNextPage: () => bloc.add(
                             const ColleagueDoctorsNextPageRequested(),
                           ),
-                          onOpen: (doctor) => _openDoctor(context, doctor),
+                          onOpen: (doctor) => unawaited(
+                            _openDoctor(context, doctor, canReview: canReview),
+                          ),
+                          approvalOf: (doctor) =>
+                              canApprove && doctor.pending.isNotEmpty
+                              ? DoctorApproval(
+                                  selected: state.selected.contains(
+                                    doctor.doctorId,
+                                  ),
+                                  busy: state.approving.contains(
+                                    doctor.doctorId,
+                                  ),
+                                  onSelected: () => bloc.add(
+                                    ColleagueDoctorsSelectionToggled(
+                                      doctor.doctorId,
+                                    ),
+                                  ),
+                                  onApproved: () =>
+                                      unawaited(_approve(context, doctor)),
+                                )
+                              : null,
                         ),
                 ),
               ],
@@ -243,6 +372,13 @@ class RmHomePage extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    return BlocListener<ColleagueDoctorsBloc, ColleagueDoctorsState>(
+      listenWhen: (previous, current) =>
+          current.notice != null && current.notice != previous.notice,
+      listener: _showNotice,
+      child: page,
     );
   }
 }
