@@ -88,6 +88,7 @@ class RmRemoteDataSourceImpl implements RmRemoteDataSource {
       );
       final body = response.data!;
       final pagination = body['pagination'] as Map;
+      final statusCounts = body['status_counts'] as Map?;
       return ColleagueDoctorsPage(
         doctors: [
           for (final row in (body['data'] as List).cast<Map>())
@@ -112,6 +113,12 @@ class RmRemoteDataSourceImpl implements RmRemoteDataSource {
         ],
         hasNext: pagination['has_next'] as bool,
         totalCount: pagination['total_count'] as int,
+        statusCounts: statusCounts == null
+            ? null
+            : {
+                for (final status in RxStatus.values)
+                  status: statusCounts[status.name] as int? ?? 0,
+              },
       );
     } on DioException catch (error) {
       throw mapDioException(error);

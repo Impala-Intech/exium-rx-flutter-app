@@ -138,6 +138,7 @@ void main() {
             },
           ],
           'pagination': {'has_next': false, 'total_count': 2},
+          'status_counts': {'pending': 1, 'approved': 2, 'disapproved': 0},
         },
       ),
     );
@@ -160,6 +161,11 @@ void main() {
     );
 
     expect(page.totalCount, 2);
+    expect(page.statusCounts, {
+      RxStatus.pending: 1,
+      RxStatus.approved: 2,
+      RxStatus.disapproved: 0,
+    });
     expect(page.doctors.first.areaName, 'Area A');
     expect(page.doctors.first.statuses, {RxStatus.pending, RxStatus.approved});
     expect(page.doctors.first.pending, [(id: 8, quantity: 4)]);

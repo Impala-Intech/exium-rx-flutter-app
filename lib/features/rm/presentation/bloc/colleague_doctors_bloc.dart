@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:dartz/dartz.dart';
 import 'package:equatable/equatable.dart';
 import 'package:exium_rx_app/core/error/failures.dart';
@@ -29,7 +31,17 @@ class ColleagueDoctorsBloc
     on<ColleagueDoctorsSelectionCleared>(
       (event, emit) => emit(state.copyWith(selected: const {})),
     );
-    on<ColleagueDoctorsApproved>(_onApproved);
+    on<ColleagueDoctorsApproved>(
+      (event, emit) => _approve(
+        state.doctors.where(
+          (doctor) => event.doctorIds.contains(doctor.doctorId),
+        ),
+        emit,
+      ),
+    );
+    on<ColleagueDoctorsAllApproved>(
+      (event, emit) => _approve(event.doctors, emit),
+    );
   }
 
   static const _pageSize = 20;
@@ -67,6 +79,11 @@ class ColleagueDoctorsBloc
           : ColleagueDoctorsState(
               filter: filter,
               today: today,
+              // The status doesn't change them
+              statusCounts:
+                  filter.withStatus(null) == state.filter.withStatus(null)
+                  ? state.statusCounts
+                  : null,
               approving: state.approving,
             ),
     );
@@ -89,6 +106,7 @@ class ColleagueDoctorsBloc
             doctors: page.doctors,
             hasNext: page.hasNext,
             totalCount: page.totalCount,
+            statusCounts: page.statusCounts,
             today: today,
             // Those that still have pending entries stay selected
             selected: {
@@ -137,6 +155,7 @@ class ColleagueDoctorsBloc
           page: page,
           hasNext: next.hasNext,
           totalCount: next.totalCount,
+          statusCounts: next.statusCounts,
         ),
       ),
     );
@@ -165,13 +184,11 @@ class ColleagueDoctorsBloc
     );
   }
 
-  Future<void> _onApproved(
-    ColleagueDoctorsApproved event,
+  Future<void> _approve(
+    Iterable<ColleagueDoctor> from,
     Emitter<ColleagueDoctorsState> emit,
   ) async {
-    final doctors = state.selectable
-        .where((doctor) => event.doctorIds.contains(doctor.doctorId))
-        .toList();
+    final doctors = from.where(state.canApprove).toList();
     if (doctors.isEmpty) return;
     final doctorIds = {for (final doctor in doctors) doctor.doctorId};
     final ids = [
@@ -195,11 +212,22 @@ class ColleagueDoctorsBloc
     }
 
     final count = approved.length;
+    final counts = state.statusCounts;
     emit(
       state.copyWith(
         doctors: [
           for (final doctor in state.doctors) doctor.withApproved(approved),
         ],
+        statusCounts: counts == null
+            ? null
+            : {
+                ...counts,
+                RxStatus.pending: max(
+                  0,
+                  (counts[RxStatus.pending] ?? 0) - count,
+                ),
+                RxStatus.approved: (counts[RxStatus.approved] ?? 0) + count,
+              },
         // After a failure they stay selected, to try again
         selected: failure == null
             ? state.selected.difference(doctorIds)

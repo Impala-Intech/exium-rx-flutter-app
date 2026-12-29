@@ -227,6 +227,7 @@ class AppRouter {
                     create: (_) => createColleagueDoctorsBloc(),
                     child: RmHomePage(
                       createColleaguesBloc: createColleaguesBloc,
+                      loadDoctorsToApprove: loadAllColleagueDoctors,
                     ),
                   ),
                 ),

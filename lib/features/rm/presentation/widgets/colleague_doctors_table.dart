@@ -1,3 +1,4 @@
+import 'package:exium_rx_app/core/config/theme/app_colors.dart';
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_entity.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/list_status.dart';
@@ -67,12 +68,16 @@ class ColleagueDoctorRow extends StatelessWidget {
     required this.number,
     required this.doctor,
     required this.onOpen,
+    this.greenQuantity = false,
     this.approval,
   });
 
   final int number;
   final ColleagueDoctor doctor;
   final VoidCallback onOpen;
+
+  /// Whether a quantity above zero is green.
+  final bool greenQuantity;
 
   /// A checkbox in place of the number, and a button in place of the statuses.
   /// Null when there is nothing to approve.
@@ -144,6 +149,12 @@ class ColleagueDoctorRow extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: doctor.quantity == 0
                       ? bold?.copyWith(color: colors.onSurfaceVariant)
+                      : greenQuantity
+                      ? bold?.copyWith(
+                          color: theme.brightness == Brightness.dark
+                              ? AppColors.darkSuccess
+                              : AppColors.success,
+                        )
                       : bold,
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -208,6 +219,54 @@ class _ApproveButton extends StatelessWidget {
   }
 }
 
+/// Approves the pending entries of every doctor in the report. Shows a spinner
+/// while they are loaded or saved.
+class ApproveAllButton extends StatefulWidget {
+  const ApproveAllButton({
+    super.key,
+    required this.busy,
+    required this.onPressed,
+  });
+
+  /// While an approval is being saved.
+  final bool busy;
+
+  /// Finds the entries and asks before they are approved.
+  final Future<void> Function() onPressed;
+
+  @override
+  State<ApproveAllButton> createState() => _ApproveAllButtonState();
+}
+
+class _ApproveAllButtonState extends State<ApproveAllButton> {
+  bool _isPreparing = false;
+
+  Future<void> _press() async {
+    setState(() => _isPreparing = true);
+    try {
+      await widget.onPressed();
+    } finally {
+      if (mounted) setState(() => _isPreparing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = widget.busy || _isPreparing;
+
+    return FilledButton.icon(
+      onPressed: busy ? null : _press,
+      icon: busy
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.done_all_rounded),
+      label: const Text('Approve all'),
+    );
+  }
+}
+
 /// A sliver with the rows of a [ColleagueDoctorsBloc]'s doctors, or why there
 /// are none. Loads the next page when the end is scrolled into view.
 class ColleagueDoctorsRows extends StatelessWidget {
@@ -218,6 +277,7 @@ class ColleagueDoctorsRows extends StatelessWidget {
     required this.onRetry,
     required this.onNextPage,
     required this.onOpen,
+    this.greenQuantity = false,
     required this.approvalOf,
   });
 
@@ -228,6 +288,9 @@ class ColleagueDoctorsRows extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onNextPage;
   final ValueChanged<ColleagueDoctor> onOpen;
+
+  /// Whether the quantities above zero are green.
+  final bool greenQuantity;
 
   /// Null for a doctor with nothing to approve.
   final DoctorApproval? Function(ColleagueDoctor doctor) approvalOf;
@@ -259,6 +322,7 @@ class ColleagueDoctorsRows extends StatelessWidget {
             number: index + 1,
             doctor: doctor,
             onOpen: () => onOpen(doctor),
+            greenQuantity: greenQuantity,
             approval: approvalOf(doctor),
           );
         }

@@ -37,6 +37,7 @@ import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_list_bloc.
 import 'package:exium_rx_app/features/doctor/presentation/bloc/doctor_picker_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/monthly_rx_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/bloc/rx_history_bloc.dart';
+import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_table.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:exium_rx_app/features/doctor/presentation/widgets/rx_summary.dart';
 import 'package:exium_rx_app/features/report/domain/entity/colleague.dart';
@@ -572,13 +573,13 @@ void main() {
     // A checkbox for the header and the two doctors with pending entries
     expect(find.byType(Checkbox), findsNWidgets(3));
     expect(find.text('Approve'), findsNWidgets(2));
-    expect(find.text('Approved'), findsOneWidget);
+    expect(find.widgetWithText(RxStatusBadge, 'Approved'), findsOneWidget);
 
     // One entry is approved at once
     await tester.tap(find.text('Approve').last);
     await tester.pumpAndSettle();
     verify(() => doctors.setRxStatus([21], RxStatus.approved)).called(1);
-    expect(find.text('Approved'), findsNWidgets(2));
+    expect(find.widgetWithText(RxStatusBadge, 'Approved'), findsNWidgets(2));
     expect(find.text('Rx entry approved'), findsOneWidget);
 
     // Several are confirmed first
@@ -627,7 +628,7 @@ void main() {
     await approveSelected();
     verify(() => doctors.setRxStatus([11, 12, 21], RxStatus.approved))
         .called(2);
-    expect(find.text('Approved'), findsNWidgets(3));
+    expect(find.widgetWithText(RxStatusBadge, 'Approved'), findsNWidgets(3));
     expect(find.text('2 doctors selected'), findsNothing);
   });
 
@@ -641,8 +642,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Approve'), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
-    expect(find.text('Pending'), findsNWidgets(2));
-    expect(find.text('Approved'), findsOneWidget);
+    expect(find.widgetWithText(RxStatusBadge, 'Pending'), findsNWidgets(2));
+    expect(find.widgetWithText(RxStatusBadge, 'Approved'), findsOneWidget);
   });
 
   testWidgets('searches the colleagues of an rm', (tester) async {

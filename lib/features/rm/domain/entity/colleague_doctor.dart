@@ -89,12 +89,17 @@ class ColleagueDoctorsPage extends Equatable {
   /// Of all pages.
   final int totalCount;
 
+  /// The entries of each status on all pages, whatever the status of the
+  /// filter. Null when an older API left them out.
+  final Map<RxStatus, int>? statusCounts;
+
   const ColleagueDoctorsPage({
     required this.doctors,
     required this.hasNext,
     required this.totalCount,
+    this.statusCounts,
   });
 
   @override
-  List<Object?> get props => [doctors, hasNext, totalCount];
+  List<Object?> get props => [doctors, hasNext, totalCount, statusCounts];
 }

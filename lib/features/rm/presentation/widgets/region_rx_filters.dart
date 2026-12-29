@@ -5,6 +5,75 @@ import 'package:exium_rx_app/features/doctor/presentation/widgets/filter_button.
 import 'package:exium_rx_app/features/rm/domain/entity/region_rx.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Shows only the approved or only the pending entries with one tap. Another
+/// tap shows all of them again.
+class RxStatusChips extends StatelessWidget {
+  const RxStatusChips({
+    super.key,
+    required this.selected,
+    this.counts,
+    required this.onChanged,
+  });
+
+  final RxStatus? selected;
+
+  /// How many entries have each status. Null when it isn't known.
+  final Map<RxStatus, int>? counts;
+
+  /// Called with null to show all statuses.
+  final ValueChanged<RxStatus?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        // The colors of the status badges
+        for (final (status, icon, background, foreground) in [
+          (
+            RxStatus.approved,
+            Icons.task_alt_rounded,
+            colors.secondaryContainer,
+            colors.onSecondaryContainer,
+          ),
+          (
+            RxStatus.pending,
+            Icons.schedule_rounded,
+            colors.primaryContainer,
+            colors.onPrimaryContainer,
+          ),
+        ])
+          FilterChip(
+            avatar: Icon(
+              icon,
+              color: status == selected ? foreground : colors.onSurface,
+            ),
+            label: Text(switch (counts?[status]) {
+              final count? => '${status.label} ($count)',
+              null => status.label,
+            }),
+            labelStyle: theme.textTheme.bodyMedium?.copyWith(
+              color: status == selected ? foreground : colors.onSurface,
+            ),
+            showCheckmark: false,
+            backgroundColor: theme.cardTheme.color,
+            selectedColor: background,
+            side: BorderSide(
+              color: status == selected ? foreground : colors.outlineVariant,
+            ),
+            shape: const StadiumBorder(),
+            selected: status == selected,
+            onSelected: (on) => onChanged(on ? status : null),
+          ),
+      ],
+    );
+  }
+}
+
 /// The search, dates and status of a region report.
 class RegionRxFilters extends StatelessWidget {
   const RegionRxFilters({

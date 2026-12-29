@@ -34,7 +34,8 @@ import 'package:material_ui/material_ui.dart';
 /// their total Rx, highest first. Includes the doctors without any. Shows
 /// nothing until a colleague is chosen. For one colleague, also who they are
 /// and their counts of today. Starts with the entries of today. An rm approves
-/// the pending entries of the last 7 days, by doctor or a selection of them.
+/// the pending entries of the last 7 days, by doctor, a selection of them or
+/// all at once.
 /// Needs a [ColleagueDoctorsBloc] above it.
 class RmHomePage extends StatelessWidget {
   const RmHomePage({
@@ -43,6 +44,7 @@ class RmHomePage extends StatelessWidget {
     this.scope = const ColleagueScope.all(),
     this.intro,
     this.loadAllDoctors,
+    this.loadDoctorsToApprove,
   });
 
   final ColleaguesBloc Function() createColleaguesBloc;
@@ -60,6 +62,13 @@ class RmHomePage extends StatelessWidget {
     RegionRxFilter filter,
   )?
   loadAllDoctors;
+
+  /// Every doctor of the report, to approve all of their pending entries.
+  /// Null when they can't be approved all at once.
+  final Future<Either<Failure, List<ColleagueDoctor>>> Function(
+    RegionRxFilter filter,
+  )?
+  loadDoctorsToApprove;
 
   Future<void> _refresh(BuildContext context) async {
     final bloc = context.read<ColleagueDoctorsBloc>();
@@ -180,19 +189,60 @@ class RmHomePage extends StatelessWidget {
     bloc.add(ColleagueDoctorsApproved({doctor.doctorId}));
   }
 
+  /// Approves the pending entries that match the filter, also of the doctors
+  /// on the pages that aren't loaded yet. Asks first.
+  Future<void> _approveAll(BuildContext context) async {
+    final bloc = context.read<ColleagueDoctorsBloc>();
+    final filter = bloc.state.filter;
+    final result = await loadDoctorsToApprove!(filter);
+    // The entries are for another filter when it was changed meanwhile
+    if (!context.mounted || bloc.isClosed || bloc.state.filter != filter) {
+      return;
+    }
+    final failure = result.fold((failure) => failure, (_) => null);
+    if (failure != null) {
+      _showMessage(context, failure.message, failed: true);
+      return;
+    }
+    final doctors = result
+        .getOrElse(() => const [])
+        .where(bloc.state.canApprove)
+        .toList();
+    if (doctors.isEmpty) {
+      _showMessage(context, 'There are no pending entries to approve');
+      return;
+    }
+    final confirmed = await showRxReviewDialog(
+      context,
+      count: doctors.fold(0, (sum, doctor) => sum + doctor.pending.length),
+      quantity: _quantityOf(doctors),
+      status: RxStatus.approved,
+    );
+    if (confirmed != true || bloc.isClosed) return;
+    bloc.add(ColleagueDoctorsAllApproved(doctors));
+  }
+
   static int _quantityOf(List<ColleagueDoctor> doctors) => doctors
       .expand((doctor) => doctor.pending)
       .fold(0, (sum, rx) => sum + rx.quantity);
 
   void _showNotice(BuildContext context, ColleagueDoctorsState state) {
     final notice = state.notice!;
+    _showMessage(context, notice.message, failed: notice.failed);
+  }
+
+  void _showMessage(
+    BuildContext context,
+    String message, {
+    bool failed = false,
+  }) {
     final colors = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(notice.message),
-          backgroundColor: notice.failed ? colors.error : null,
+          content: Text(message),
+          backgroundColor: failed ? colors.error : null,
         ),
       );
   }
@@ -230,6 +280,13 @@ class RmHomePage extends StatelessWidget {
     final canApprove =
         canReview && colleague != null && state.filter.isWithinLastWeek;
     final selectable = state.selectable.length;
+    // Doctors on the next pages may have pending entries too
+    final canApproveAll =
+        canApprove &&
+        loadDoctorsToApprove != null &&
+        (state.filter.status ?? RxStatus.pending) == RxStatus.pending &&
+        (state.hasNext ||
+            state.doctors.any((doctor) => doctor.pending.isNotEmpty));
     final selected = [
       if (canApprove)
         for (final doctor in state.doctors)
@@ -292,6 +349,18 @@ class RmHomePage extends StatelessWidget {
                             ColleagueDoctorsRequested(filter: filter),
                           ),
                         ),
+                        if (canReview) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          RxStatusChips(
+                            selected: state.filter.status,
+                            counts: state.statusCounts,
+                            onChanged: (status) => bloc.add(
+                              ColleagueDoctorsRequested(
+                                filter: bloc.state.filter.withStatus(status),
+                              ),
+                            ),
+                          ),
+                        ],
                         if (state.status == ColleagueDoctorsStatus.loaded) ...[
                           const SizedBox(height: AppSpacing.sm),
                           Row(
@@ -299,6 +368,11 @@ class RmHomePage extends StatelessWidget {
                               Expanded(
                                 child: ColleagueDoctorsCount(state.totalCount),
                               ),
+                              if (canApproveAll)
+                                ApproveAllButton(
+                                  busy: state.approving.isNotEmpty,
+                                  onPressed: () => _approveAll(context),
+                                ),
                               if (loadAllDoctors != null &&
                                   state.totalCount > 0)
                                 DownloadReportButton(
@@ -347,6 +421,7 @@ class RmHomePage extends StatelessWidget {
                           onOpen: (doctor) => unawaited(
                             _openDoctor(context, doctor, canReview: canReview),
                           ),
+                          greenQuantity: canReview,
                           approvalOf: (doctor) =>
                               canApprove && doctor.pending.isNotEmpty
                               ? DoctorApproval(

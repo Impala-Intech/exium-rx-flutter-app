@@ -41,6 +41,17 @@ class ColleagueDoctorsSelectionCleared extends ColleagueDoctorsEvent {
   const ColleagueDoctorsSelectionCleared();
 }
 
+/// Approves the pending entries of [doctors], which don't have to be loaded in
+/// the list.
+class ColleagueDoctorsAllApproved extends ColleagueDoctorsEvent {
+  const ColleagueDoctorsAllApproved(this.doctors);
+
+  final List<ColleagueDoctor> doctors;
+
+  @override
+  List<Object?> get props => [doctors];
+}
+
 /// Approves the pending entries of the doctors.
 class ColleagueDoctorsApproved extends ColleagueDoctorsEvent {
   const ColleagueDoctorsApproved(this.doctorIds);

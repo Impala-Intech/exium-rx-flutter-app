@@ -19,6 +19,10 @@ class ColleagueDoctorsState extends Equatable {
   /// The doctors that match the filter, on all pages.
   final int totalCount;
 
+  /// The entries of each status on all pages, whatever the status of the
+  /// filter. Null while they load, and when the API leaves them out.
+  final Map<RxStatus, int>? statusCounts;
+
   /// Today's counts of the chosen colleague, whatever the rest of the filter.
   /// Null while they load, and for all colleagues at once.
   final ColleagueToday? today;
@@ -41,6 +45,7 @@ class ColleagueDoctorsState extends Equatable {
     this.hasNext = false,
     this.nextPageFailed = false,
     this.totalCount = 0,
+    this.statusCounts,
     this.today,
     this.selected = const {},
     this.approving = const {},
@@ -48,10 +53,11 @@ class ColleagueDoctorsState extends Equatable {
   });
 
   /// The doctors with entries to approve.
-  Iterable<ColleagueDoctor> get selectable => doctors.where(
-    (doctor) =>
-        doctor.pending.isNotEmpty && !approving.contains(doctor.doctorId),
-  );
+  Iterable<ColleagueDoctor> get selectable => doctors.where(canApprove);
+
+  /// Whether the doctor has pending entries that aren't being approved yet.
+  bool canApprove(ColleagueDoctor doctor) =>
+      doctor.pending.isNotEmpty && !approving.contains(doctor.doctorId);
 
   /// [message] and [notice] are cleared when they are left out.
   ColleagueDoctorsState copyWith({
@@ -62,6 +68,7 @@ class ColleagueDoctorsState extends Equatable {
     bool? hasNext,
     bool? nextPageFailed,
     int? totalCount,
+    Map<RxStatus, int>? statusCounts,
     Set<int>? selected,
     Set<int>? approving,
     RxReviewNotice? notice,
@@ -74,6 +81,7 @@ class ColleagueDoctorsState extends Equatable {
     hasNext: hasNext ?? this.hasNext,
     nextPageFailed: nextPageFailed ?? this.nextPageFailed,
     totalCount: totalCount ?? this.totalCount,
+    statusCounts: statusCounts ?? this.statusCounts,
     today: today,
     selected: selected ?? this.selected,
     approving: approving ?? this.approving,
@@ -90,6 +98,7 @@ class ColleagueDoctorsState extends Equatable {
     hasNext,
     nextPageFailed,
     totalCount,
+    statusCounts,
     today,
     selected,
     approving,
