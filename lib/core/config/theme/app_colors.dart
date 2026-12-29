@@ -35,6 +35,10 @@ abstract class AppColors {
   /// [darkBackground], so dark mode text uses this lighter indigo.
   static const Color darkSecondaryText = Color(0xFF818CF8);
 
+  /// Not in the web palette: the green of a quantity above zero.
+  static const Color success = Color(0xFF15803D);
+  static const Color darkSuccess = Color(0xFF4ADE80);
+
   /// The orange in the Exium logo.
   static const Color logoOrange = Color(0xFFF16625);
 }

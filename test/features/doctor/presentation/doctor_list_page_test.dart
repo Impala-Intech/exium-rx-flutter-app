@@ -4,6 +4,7 @@ import 'package:dartz/dartz.dart' hide State;
 import 'package:exium_rx_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:exium_rx_app/features/auth/domain/usecases/profile_image.dart';
 import 'package:exium_rx_app/features/profile/presentation/bloc/profile_image_bloc.dart';
+import 'package:exium_rx_app/core/config/theme/app_colors.dart';
 import 'package:exium_rx_app/core/config/theme/theme.dart';
 import 'package:exium_rx_app/core/error/failures.dart';
 import 'package:exium_rx_app/core/usecases/usecase.dart';
@@ -236,6 +237,20 @@ void main() {
 
     expect(quantity(tester, 1), '0');
     verify(() => repository.deleteRx(1)).called(1);
+  });
+
+  testWidgets('a quantity above zero is green', (tester) async {
+    acceptUpdates();
+    await pumpPage(tester);
+    Color? color(int id) => tester.widget<TextField>(field(id)).style!.color;
+
+    expect(color(1), AppColors.success);
+    expect(color(2), isNot(AppColors.success));
+    await enter(tester, 1, '0');
+    expect(color(1), isNot(AppColors.success));
+    await enter(tester, 1, '4');
+    expect(color(1), AppColors.success);
+    await waitForSave(tester);
   });
 
   testWidgets('steps the quantity and saves once', (tester) async {

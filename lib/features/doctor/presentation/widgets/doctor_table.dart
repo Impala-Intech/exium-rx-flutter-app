@@ -1,3 +1,4 @@
+import 'package:exium_rx_app/core/config/theme/app_colors.dart';
 import 'package:exium_rx_app/core/config/theme/app_spacing.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/doctor_entity.dart';
 import 'package:exium_rx_app/features/doctor/domain/entity/rx_day.dart';
@@ -367,7 +368,9 @@ class _QuantityFieldState extends State<_QuantityField> {
           letterSpacing: 0,
           color: quantity == null || quantity == 0
               ? colors.onSurfaceVariant
-              : colors.onSurface,
+              : theme.brightness == Brightness.dark
+              ? AppColors.darkSuccess
+              : AppColors.success,
         ),
         // A number pad on iOS has no button to close it
         onTapOutside: (_) => _focusNode.unfocus(),
