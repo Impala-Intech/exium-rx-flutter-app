@@ -6,7 +6,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// The release key, when there is one: see android/key.properties.example
+// The release key, which release builds need: see android/key.properties.example
 val keyProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -58,11 +58,24 @@ android {
     buildTypes {
         release {
             // An update installs only over an app signed with the same key, so
-            // every published APK must use the release key. Without one (on a
-            // machine with no key.properties) the debug key lets
-            // `flutter run --release` work.
-            signingConfig = signingConfigs.getByName(
-                if (hasReleaseKey) "release" else "debug"
+            // every published APK must use the release key. Never the debug key:
+            // each machine has its own. Without the release key, the check
+            // below stops the build.
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+}
+
+// Debug and profile builds don't need the release key, so only a release build
+// fails without it.
+if (!hasReleaseKey) {
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        doFirst {
+            throw GradleException(
+                "Release builds need the release key, but android/key.properties is " +
+                    "missing or has no storeFile. Get key.properties and the keystore " +
+                    "from the team's backup. Don't create a new key: updates signed " +
+                    "with another key won't install. See android/key.properties.example."
             )
         }
     }
